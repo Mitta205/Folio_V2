@@ -1,0 +1,67 @@
+import { useLayoutEffect, useRef } from 'react'
+import type { RefObject } from 'react'
+import type { domain } from '../../../wailsjs/go/models'
+import { useDeviceScale } from '../../hooks/useViewportZoom'
+import { PageSheet } from './PageSheet'
+
+type Props = {
+  doc: domain.StudioDocument | null
+  viewport: RefObject<HTMLElement | null>
+  zoom: number
+  busy: boolean
+  onPageChange: (page: number) => void
+}
+
+function visiblePage(pages: HTMLCollection, center: number) {
+  let first = 0
+  let last = pages.length - 1
+  while (first < last) {
+    const middle = Math.floor((first + last) / 2)
+    if (pages[middle].getBoundingClientRect().bottom < center) first = middle + 1
+    else last = middle
+  }
+  return first + 1
+}
+
+export function DocumentStage({ doc, viewport, zoom, busy, onPageChange }: Props) {
+  const pages = useRef<HTMLDivElement>(null)
+  const dpr = useDeviceScale()
+  const documentId = doc?.id
+
+  useLayoutEffect(() => {
+    const stage = viewport.current
+    const list = pages.current
+    if (!stage || !list || !documentId) return
+    stage.scrollTop = 0
+    stage.scrollLeft = 0
+    const update = () => {
+      const center = stage.getBoundingClientRect().top + stage.clientHeight / 2
+      onPageChange(visiblePage(list.children, center))
+    }
+
+    const observer = new ResizeObserver(update)
+    observer.observe(stage)
+    observer.observe(list)
+    stage.addEventListener('scroll', update, { passive: true })
+    update()
+    return () => {
+      observer.disconnect()
+      stage.removeEventListener('scroll', update)
+    }
+  }, [documentId, viewport, onPageChange])
+
+  return (
+    <main className="document-stage" ref={viewport} tabIndex={0} aria-label="PDF viewer" aria-busy={busy}>
+      {doc ? (
+        <div className="page-stack" ref={pages}>
+          {doc.pages.map((page) => (
+            <PageSheet key={`${doc.id}:${page.index}`} documentId={doc.id} page={page}
+              viewport={viewport} zoom={zoom} dpr={dpr} />
+          ))}
+        </div>
+      ) : (
+        <div className="empty-stage" role="status">{busy ? 'Opening PDF…' : 'Open a PDF or choose a sample.'}</div>
+      )}
+    </main>
+  )
+}
