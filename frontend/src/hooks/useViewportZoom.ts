@@ -3,9 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 export const minZoom = 0.4
 export const maxZoom = 2.5
 export const defaultZoom = 1.15
-const zoomStep = 0.15
-
-export function useViewportZoom() {
+export function useViewportZoom(zoomStep = 0.15) {
   const viewport = useRef<HTMLElement>(null)
   const [zoom, setZoom] = useState(defaultZoom)
   const currentZoom = useRef(defaultZoom)
@@ -37,7 +35,7 @@ export function useViewportZoom() {
 
   const step = useCallback((direction: number) => {
     changeZoom(currentZoom.current + direction * zoomStep)
-  }, [changeZoom])
+  }, [changeZoom, zoomStep])
 
   const reset = useCallback(() => changeZoom(defaultZoom), [changeZoom])
 
@@ -59,23 +57,13 @@ export function useViewportZoom() {
       event.preventDefault()
       changeZoom(currentZoom.current - Math.sign(event.deltaY) * 0.1)
     }
-    const keydown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
-      if (event.key === '+' || event.key === '=') step(1)
-      else if (event.key === '-') step(-1)
-      else if (event.key === '0') reset()
-      else return
-      event.preventDefault()
-    }
     stage.addEventListener('wheel', wheel, { passive: false })
-    window.addEventListener('keydown', keydown)
     return () => {
       stage.removeEventListener('wheel', wheel)
-      window.removeEventListener('keydown', keydown)
     }
-  }, [changeZoom, reset, step])
+  }, [changeZoom])
 
-  return { viewport, zoom, step, reset, fitWidth }
+  return { viewport, zoom, step, reset, fitWidth, changeZoom }
 }
 
 export function useDeviceScale() {

@@ -10,8 +10,40 @@ export function ChoosePDF() {
   return window['go']['app']['App']['ChoosePDF']();
 }
 
+export function DefaultPreferences() {
+  return window['go']['app']['App']['DefaultPreferences']();
+}
+
 export function DefaultSettings() {
   return window['go']['app']['App']['DefaultSettings']();
+}
+
+export function DeleteDraft(arg1) {
+  return window['go']['app']['App']['DeleteDraft'](arg1);
+}
+
+export function ExtractPages(arg1, arg2) {
+  return window['go']['app']['App']['ExtractPages'](arg1, arg2);
+}
+
+export function GoToHistory(arg1, arg2) {
+  return window['go']['app']['App']['GoToHistory'](arg1, arg2);
+}
+
+export function ListDrafts() {
+  return window['go']['app']['App']['ListDrafts']();
+}
+
+export function LoadSettings() {
+  return window['go']['app']['App']['LoadSettings']();
+}
+
+export function MergePDF(arg1) {
+  return window['go']['app']['App']['MergePDF'](arg1);
+}
+
+export function OpenDraft(arg1) {
+  return window['go']['app']['App']['OpenDraft'](arg1);
 }
 
 export function OpenPDF(arg1) {
@@ -22,10 +54,30 @@ export function OpenSample(arg1) {
   return window['go']['app']['App']['OpenSample'](arg1);
 }
 
+export function PageAction(arg1, arg2, arg3) {
+  return window['go']['app']['App']['PageAction'](arg1, arg2, arg3);
+}
+
+export function RenameDocument(arg1, arg2) {
+  return window['go']['app']['App']['RenameDocument'](arg1, arg2);
+}
+
 export function RenderPage(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['RenderPage'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function RenderThumbnail(arg1, arg2) {
+  return window['go']['app']['App']['RenderThumbnail'](arg1, arg2);
+}
+
 export function Samples() {
   return window['go']['app']['App']['Samples']();
+}
+
+export function SaveDraft(arg1) {
+  return window['go']['app']['App']['SaveDraft'](arg1);
+}
+
+export function UpdateSettings(arg1) {
+  return window['go']['app']['App']['UpdateSettings'](arg1);
 }

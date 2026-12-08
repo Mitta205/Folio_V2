@@ -1,27 +1,34 @@
-import { useEffect, useRef } from 'react'
-import type { domain } from '../../../wailsjs/go/models'
-import { accents, densities, themes } from '../../hooks/useSettings'
+import { useRef, useState } from 'react'
+
+export type Mode = 'edit' | 'organize' | 'settings'
 
 type Props = {
   title?: string
-  settings: domain.StudioSettings
-  onSettingsChange: (settings: domain.StudioSettings) => void
+  mode: Mode
+  busy: boolean
+  saveStatus?: string
+  onModeChange: (mode: Mode) => void
+  onRename: (title: string) => void
+  retrySave?: () => void
 }
 
-export function TopHeaderBar({ title, settings, onSettingsChange }: Props) {
-  const settingsMenu = useRef<HTMLDetailsElement>(null)
-
-  useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      const menu = settingsMenu.current
-      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false
-    }
-    window.addEventListener('pointerdown', dismiss)
-    return () => window.removeEventListener('pointerdown', dismiss)
-  }, [])
+export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRename, retrySave }: Props) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState('')
+  const cancelled = useRef(false)
 
   return (
     <header className="top-header">
+      <style>{`
+        .folio-title-group { min-width: 0; display: flex; align-items: center; gap: 8px; margin-inline-end: auto; }
+        .folio-title-group .document-title { text-align: start; color: var(--color-ink); background: transparent;
+          border-block: 0; border-inline-end: 0; border-inline-start: 1px solid var(--color-border-hairline); }
+        .folio-title-group input.document-title { width: min(320px, 30vw); padding-block: 4px; background: var(--color-surface-subtle); }
+        .folio-save-status { color: var(--color-ink-secondary); font-size: 11px; white-space: nowrap; }
+        .folio-mode-nav { display: flex; gap: 4px; }
+        .folio-mode-nav button[aria-pressed="true"] { border-color: var(--color-accent);
+          color: var(--color-accent-ink); background: var(--color-accent-tint); }
+      `}</style>
       <div className="brand">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M7 3.5h7.5L19 8v12.5H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z" />
@@ -29,42 +36,32 @@ export function TopHeaderBar({ title, settings, onSettingsChange }: Props) {
         </svg>
         <span>Folio</span>
       </div>
-      <h1 className="document-title" title={title}>{title ?? 'Precision PDF Studio'}</h1>
-      <details className="settings-menu" ref={settingsMenu} onKeyDown={(event) => {
-        if (event.key === 'Escape' && event.currentTarget.open) {
-          event.currentTarget.open = false
-          event.currentTarget.querySelector('summary')?.focus()
-        }
-      }}>
-        <summary className="control settings-trigger">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16" />
-            <path className="slider-knob" d="M8 5v4m8 1v4m-5 1v4" />
-          </svg>
-          Settings
-        </summary>
-        <div className="settings-pane">
-          <h2>Appearance</h2>
-          <label>
-            Theme
-            <select value={settings.theme} onChange={(event) => onSettingsChange({ ...settings, theme: event.target.value })}>
-              {themes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>
-          <label>
-            Accent
-            <select value={settings.accent} onChange={(event) => onSettingsChange({ ...settings, accent: event.target.value })}>
-              {accents.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>
-          <label>
-            Density
-            <select value={settings.density} onChange={(event) => onSettingsChange({ ...settings, density: event.target.value })}>
-              {densities.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>
-        </div>
-      </details>
+      <div className="folio-title-group">
+        {editing && title ? <input className="document-title" aria-label="Document title" autoFocus value={name}
+          onFocus={(event) => event.currentTarget.select()} onChange={(event) => setName(event.target.value)}
+          onBlur={() => {
+            setEditing(false)
+            const value = name.trim()
+            if (!cancelled.current && value && value !== title) onRename(value)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') cancelled.current = true
+            else if (event.key !== 'Enter') return
+            event.preventDefault()
+            event.currentTarget.blur()
+          }} />
+          : title ? <button className="document-title" disabled={busy} title={`Rename ${title}`}
+            onClick={() => { cancelled.current = false; setName(title); setEditing(true) }}>{title}</button>
+            : <h1 className="document-title">Precision PDF Studio</h1>}
+        {retrySave
+          ? <button className="control folio-save-status" title="Retry saving draft" disabled={busy} onClick={retrySave}>{saveStatus}</button>
+          : <span className="folio-save-status" role="status">{saveStatus}</span>}
+      </div>
+      <nav className="folio-mode-nav" aria-label="Studio modes">
+        <button className="control" aria-pressed={mode === 'edit'} onClick={() => onModeChange('edit')}>Edit</button>
+        <button className="control" aria-pressed={mode === 'organize'} disabled={!title} onClick={() => onModeChange('organize')}>Organize</button>
+        <button className="control" aria-pressed={mode === 'settings'} onClick={() => onModeChange('settings')}>Settings</button>
+      </nav>
     </header>
   )
 }

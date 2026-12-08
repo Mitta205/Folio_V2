@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ChoosePDF, DeleteDraft, ExtractPages, GoToHistory, ListDrafts, MergePDF, OpenDraft, OpenPDF,
+  OpenSample, PageAction, RenameDocument, SaveDraft,
+} from '../../wailsjs/go/app/App'
+import { domain } from '../../wailsjs/go/models'
+import type { storage } from '../../wailsjs/go/models'
+import { errorMessage, watchFileDrops } from '../services/bridge'
+
+export type PageOperation = 'blank' | 'delete' | 'duplicate' | 'reorder' | 'rotate-left' | 'rotate-right'
+export type RunDocument = (
+  action: () => Promise<domain.DocumentView | null>, switching?: boolean,
+) => Promise<void>
+
+export function useDocument(autosaveMS: number) {
+  const [document, setDocument] = useState<domain.DocumentView | null>(null)
+  const [drafts, setDrafts] = useState<storage.DraftInfo[]>([])
+  const [busy, setBusy] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [failedSave, setFailedSave] = useState('')
+  const locked = useRef(false)
+  const timer = useRef<number | undefined>(undefined)
+  const draftRequest = useRef(0)
+
+  const report = useCallback((reason: unknown) => setError(errorMessage(reason)), [])
+  const refreshDrafts = useCallback(async () => {
+    const request = ++draftRequest.current
+    try {
+      const recent = await ListDrafts()
+      if (request === draftRequest.current) setDrafts(recent)
+      return recent
+    } catch (reason) {
+      report(reason)
+      return []
+    }
+  }, [report])
+
+  const run: RunDocument = useCallback(async (action, replace = false) => {
+    if (locked.current) return
+    locked.current = true
+    setBusy(true)
+    if (replace) {
+      window.clearTimeout(timer.current)
+      setSwitching(true)
+    }
+    setError('')
+    try {
+      const result = await action()
+      if (result) {
+        setDocument(result)
+        setFailedSave('')
+      }
+      if (replace) await refreshDrafts()
+    } catch (reason) {
+      report(reason)
+    } finally {
+      locked.current = false
+      setBusy(false)
+      setSwitching(false)
+    }
+  }, [refreshDrafts, report])
+
+  const autosave = useCallback(async (snapshot: domain.DocumentView) => {
+    try {
+      await SaveDraft(snapshot.id)
+      setDocument((current) => current === snapshot ? domain.DocumentView.createFrom({ ...current, dirty: false }) : current)
+      setFailedSave('')
+      await refreshDrafts()
+    } catch (reason) {
+      setFailedSave(snapshot.id)
+      report(reason)
+    }
+  }, [refreshDrafts, report])
+
+  useEffect(() => {
+    if (!document?.dirty || switching) return
+    timer.current = window.setTimeout(() => void autosave(document), autosaveMS)
+    return () => window.clearTimeout(timer.current)
+  }, [autosave, autosaveMS, document, switching])
+
+  useEffect(() => {
+    if (!notice) return
+    const timeout = window.setTimeout(() => setNotice(''), 3500)
+    return () => window.clearTimeout(timeout)
+  }, [notice])
+
+  useEffect(() => {
+    const stop = watchFileDrops((paths) => {
+      setDragging(false)
+      if (paths.length > 1) setError('Drop one PDF at a time.')
+      else if (paths.length === 1) void run(() => OpenPDF(paths[0]), true)
+    })
+    const enter = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      setDragging(true)
+    }
+    const leave = (event: DragEvent) => {
+      if (event.relatedTarget === null) setDragging(false)
+    }
+    const drop = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+      setDragging(false)
+    }
+    window.addEventListener('dragover', enter)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      stop()
+      window.removeEventListener('dragover', enter)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  }, [run])
+
+  const open = () => void run(async () => {
+    const path = await ChoosePDF()
+    return path ? OpenPDF(path) : null
+  }, true)
+
+  const active = (action: (id: string) => Promise<domain.DocumentView | null>) => {
+    if (document) void run(() => action(document.id))
+  }
+  const goTo = (index: number) => {
+    if (document && index >= 0 && index < document.history.entries.length && index !== document.history.index) {
+      active((id) => GoToHistory(id, index))
+    }
+  }
+  const extract = (ids: string[]) => active(async (id) => {
+    if (await ExtractPages(id, ids)) setNotice('Selected pages saved.')
+    return null
+  })
+
+  return {
+    document, drafts, busy, dragging, error, notice, run, report, open, goTo, extract, refreshDrafts,
+    undo: () => goTo((document?.history.index ?? 0) - 1),
+    redo: () => goTo((document?.history.index ?? 0) + 1),
+    openDraft: (id: string) => void run(() => OpenDraft(id), true),
+    openSample: (id: string) => void run(() => OpenSample(id), true),
+    deleteDraft: (id: string) => void run(async () => {
+      await DeleteDraft(id)
+      await refreshDrafts()
+      return null
+    }),
+    editPages: (operation: PageOperation, ids: string[] = []) => active((id) => PageAction(id, operation, ids)),
+    merge: () => active(MergePDF),
+    rename: (title: string) => active((id) => RenameDocument(id, title)),
+    dismissError: () => setError(''),
+    saveStatus: document?.dirty
+      ? failedSave === document.id ? 'Save failed' : 'Saving…'
+      : drafts.some((draft) => draft.id === document?.id) ? 'Saved' : undefined,
+    retrySave: document && failedSave === document.id ? () => {
+      setFailedSave('')
+      void autosave(document)
+    } : undefined,
+  }
+}

@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"log"
+	"sync"
 
 	"Folio_V2/internal/domain"
 	"Folio_V2/internal/pdf"
+	"Folio_V2/internal/storage"
 )
 
 type App struct {
@@ -12,19 +15,37 @@ type App struct {
 	ready    chan struct{}
 	lifetime context.Context
 	pdf      *pdf.Service
+	mu       sync.Mutex
+	store    *storage.Store
+	settings domain.StudioPreferences
+	active   *documentSession
 }
 
 func New(renderer pdf.PageRenderer) (*App, func(context.Context), func(context.Context)) {
 	lifetime, cancel := context.WithCancel(context.Background())
-	app := &App{ready: make(chan struct{}), lifetime: lifetime, pdf: pdf.NewService(renderer)}
+	app := &App{
+		ready: make(chan struct{}), lifetime: lifetime, pdf: pdf.NewService(renderer),
+		store: storage.New(""), settings: domain.DefaultPreferences(),
+	}
 	startup := func(ctx context.Context) {
 		app.wailsCtx = ctx
 		close(app.ready)
 	}
-	shutdown := func(context.Context) { cancel() }
+	shutdown := func(context.Context) {
+		cancel()
+		app.mu.Lock()
+		defer app.mu.Unlock()
+		if err := app.flushDraft(); err != nil {
+			log.Print(err)
+		}
+	}
 	return app, startup, shutdown
 }
 
 func (a *App) DefaultSettings() domain.StudioSettings {
 	return domain.DefaultSettings()
+}
+
+func (a *App) DefaultPreferences() domain.StudioPreferences {
+	return domain.DefaultPreferences()
 }
