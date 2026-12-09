@@ -1,5 +1,4 @@
 {
-  "$schema": "https://wails.io/schemas/config.v2.json",
   "name": "Folio_V2",
   "outputfilename": "Folio_V2",
   "frontend:install": "npm install",
@@ -7,7 +6,7 @@
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "Jouw naam of bedrijfsnaam",
+    "name": "Mittaz",
     "email": "mdschavemaker@gmail.com"
   },
   "info": {
