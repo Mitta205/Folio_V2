@@ -74,3 +74,23 @@ func checkRotation(t *testing.T, manager *Manager, index, expected int) {
 		t.Fatal("returned snapshot shares its pages with the manager")
 	}
 }
+
+func TestEC24OverlayPointsAreClonedForUndoAndRedo(t *testing.T) {
+	state := domain.DocumentState{Overlays: []domain.Overlay{
+		{ID: "ink", Kind: "pen", Points: []domain.PointPt{{X: 4, Y: 7}}},
+	}}
+	manager := New(state, "Opened draft", 25)
+	state.Overlays[0].Points[0].X = 12
+	manager.Record(state, "Moved annotation", "")
+	for index, want := range []float64{4, 12} {
+		snapshot, err := manager.At(index)
+		if err != nil || snapshot.Overlays[0].Points[0].X != want {
+			t.Fatalf("snapshot %d lost the annotation position: %+v, %v", index, snapshot, err)
+		}
+		snapshot.Overlays[0].Points[0].X = 999
+		again, err := manager.At(index)
+		if err != nil || again.Overlays[0].Points[0].X != want {
+			t.Fatalf("snapshot %d points were mutated by the caller: %+v, %v", index, again, err)
+		}
+	}
+}

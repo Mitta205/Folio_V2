@@ -240,3 +240,85 @@ func validTextColor(value string) bool {
 	_, err := strconv.ParseUint(value[1:], 16, 24)
 	return err == nil
 }
+
+func (a *App) ListSignatures() ([]domain.Signature, error) {
+	return a.store.ListSignatures()
+}
+
+func (a *App) SaveSignature(image string) (domain.Signature, error) {
+	return a.store.SaveSignature(image)
+}
+
+func (a *App) DeleteSignature(id string) error {
+	return a.store.DeleteSignature(id)
+}
+
+func (a *App) ApplyOverlays(id, preview, action string, updates []domain.Overlay, removed []string) (*domain.DocumentView, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	session, err := a.editSession(id, preview)
+	if err != nil {
+		return nil, err
+	}
+	labels := map[string]string{"add": "Added annotation", "style": "Styled annotation", "move": "Moved annotation",
+		"resize": "Resized annotation", "note": "Edited note", "delete": "Deleted annotation", "erase": "Erased annotations"}
+	label, ok := labels[action]
+	if !ok {
+		return nil, fmt.Errorf("unknown annotation action %q", action)
+	}
+	state := session.state
+	state.Overlays = domain.CloneOverlays(state.Overlays)
+	for _, overlay := range updates {
+		if !slices.ContainsFunc(state.Pages, func(page domain.PageRef) bool { return page.ID == overlay.PageID }) || !validOverlay(overlay) {
+			return nil, fmt.Errorf("invalid annotation or page")
+		}
+		index := slices.IndexFunc(state.Overlays, func(previous domain.Overlay) bool { return previous.ID == overlay.ID })
+		if index < 0 && action == "add" {
+			state.Overlays = append(state.Overlays, overlay)
+		} else if index >= 0 && state.Overlays[index].PageID == overlay.PageID && state.Overlays[index].Kind == overlay.Kind {
+			state.Overlays[index] = overlay
+		} else {
+			return nil, fmt.Errorf("the annotation is no longer available")
+		}
+	}
+	state.Overlays = slices.DeleteFunc(state.Overlays, func(overlay domain.Overlay) bool { return slices.Contains(removed, overlay.ID) })
+	if reflect.DeepEqual(state.Overlays, session.state.Overlays) {
+		return session.view(), nil
+	}
+	return commitChange(session, state, label, ""), nil
+}
+
+func validOverlay(o domain.Overlay) bool {
+	if o.ID == "" || len(o.ID) > 512 || o.Angle < 0 || o.Angle >= 360 || o.Angle%90 != 0 ||
+		!validTextColor(o.Color) || (o.Fill != "" && !validTextColor(o.Fill)) ||
+		o.Width < 0.1 || o.Width > 48 || o.Opacity < 0 || o.Opacity > 1 ||
+		o.Rect.W <= 0 || o.Rect.H <= 0 || len(o.Text) > 16000 || len(o.Author) > 256 || len(o.Points) > 32000 {
+		return false
+	}
+	for _, n := range []float64{o.Rect.X, o.Rect.Y, o.Rect.W, o.Rect.H, o.Width, o.Opacity} {
+		if !finiteOverlayNumber(n) {
+			return false
+		}
+	}
+	for _, p := range o.Points {
+		if !finiteOverlayNumber(p.X) || !finiteOverlayNumber(p.Y) {
+			return false
+		}
+	}
+	switch o.Kind {
+	case "image", "signature":
+		return len(o.Asset) <= 24<<20 && (strings.HasPrefix(o.Asset, "data:image/png;base64,") ||
+			strings.HasPrefix(o.Asset, "data:image/jpeg;base64,") || strings.HasPrefix(o.Asset, "data:image/webp;base64,"))
+	case "pen", "marker", "pencil", "freehand":
+		return len(o.Points) >= 1 && o.Asset == ""
+	case "line", "arrow":
+		return len(o.Points) == 2 && o.Asset == ""
+	case "highlight", "underline", "strike", "note", "rectangle", "rounded", "ellipse", "triangle":
+		return len(o.Points) == 0 && o.Asset == ""
+	}
+	return false
+}
+
+func finiteOverlayNumber(n float64) bool {
+	return !math.IsNaN(n) && math.Abs(n) <= 1e6
+}

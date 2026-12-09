@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 
-export type Mode = 'edit' | 'organize' | 'settings'
+export type Mode = 'edit' | 'annotate' | 'insert' | 'organize' | 'settings'
 
 type Props = {
   title?: string
@@ -10,9 +10,10 @@ type Props = {
   onModeChange: (mode: Mode) => void
   onRename: (title: string) => void
   retrySave?: () => void
+  onExport: () => void
 }
 
-export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRename, retrySave }: Props) {
+export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRename, retrySave, onExport }: Props) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   const cancelled = useRef(false)
@@ -25,9 +26,16 @@ export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRe
           border-block: 0; border-inline-end: 0; border-inline-start: 1px solid var(--color-border-hairline); }
         .folio-title-group input.document-title { width: min(320px, 30vw); padding-block: 4px; background: var(--color-surface-subtle); }
         .folio-save-status { color: var(--color-ink-secondary); font-size: 11px; white-space: nowrap; }
-        .folio-mode-nav { display: flex; gap: 4px; }
+        .folio-mode-nav { display: flex; flex: none; gap: 4px; }
         .folio-mode-nav button[aria-pressed="true"] { border-color: var(--color-accent);
           color: var(--color-accent-ink); background: var(--color-accent-tint); }
+        .folio-export { background: var(--color-accent); color: var(--color-on-accent); white-space: nowrap; }
+        .folio-export:hover:not(:disabled) { background: var(--color-accent-hover); }
+        @media (max-width: 760px) {
+          .top-header { gap: 8px; padding-inline: 8px; }
+          .folio-title-group { gap: 4px; }
+          .folio-mode-nav .control { padding-inline: 5px; }
+        }
       `}</style>
       <div className="brand">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -59,9 +67,12 @@ export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRe
       </div>
       <nav className="folio-mode-nav" aria-label="Studio modes">
         <button className="control" aria-pressed={mode === 'edit'} onClick={() => onModeChange('edit')}>Edit</button>
+        <button className="control" aria-pressed={mode === 'annotate'} disabled={!title} onClick={() => onModeChange('annotate')}>Annotate</button>
+        <button className="control" aria-pressed={mode === 'insert'} disabled={!title} onClick={() => onModeChange('insert')}>Sign &amp; Insert</button>
         <button className="control" aria-pressed={mode === 'organize'} disabled={!title} onClick={() => onModeChange('organize')}>Organize</button>
         <button className="control" aria-pressed={mode === 'settings'} onClick={() => onModeChange('settings')}>Settings</button>
       </nav>
+      <button className="control folio-export" disabled={busy || !title} onClick={onExport}>Export PDF</button>
     </header>
   )
 }

@@ -3,14 +3,18 @@ import { FilesTab } from '../rail/FilesTab'
 import type { FileControls } from '../rail/FilesTab'
 import { PagesTab } from '../rail/PagesTab'
 import type { PageControls } from '../rail/PagesTab'
+import { NotesTab } from '../rail/NotesTab'
+import type { NumberedNote } from '../rail/NotesTab'
 
 type Props = {
   files: FileControls
   pages: (PageControls & { current: number }) | null
+  notes: NumberedNote[]
+  openNote: (note: NumberedNote) => void
 }
 
-export function LeftStudioRail({ files, pages }: Props) {
-  const [tab, setTab] = useState<'pages' | 'files'>('pages')
+export function LeftStudioRail({ files, pages, notes, openNote }: Props) {
+  const [tab, setTab] = useState<'pages' | 'files' | 'notes'>('pages')
   const active = pages ? tab : 'files'
 
   return (
@@ -18,7 +22,7 @@ export function LeftStudioRail({ files, pages }: Props) {
       <style>{`
         .folio-rail { width: min(248px, 42vw); height: 100%; min-height: 0; display: flex; flex-direction: column;
           background: var(--color-surface); border-inline-end: 1px solid var(--color-border-hairline); }
-        .folio-rail nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 10px 12px;
+        .folio-rail nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 12px;
           border-bottom: 1px solid var(--color-border-hairline); }
         .folio-rail button[aria-pressed="true"], .folio-file-card[aria-current="true"] {
           background: var(--color-accent-tint); color: var(--color-accent-ink); opacity: 1; }
@@ -38,9 +42,11 @@ export function LeftStudioRail({ files, pages }: Props) {
       `}</style>
       <nav aria-label="Sidebar views">
         <button className="control" aria-pressed={active === 'pages'} disabled={!pages} onClick={() => setTab('pages')}>Pages</button>
+        <button className="control" aria-pressed={active === 'notes'} disabled={!pages} onClick={() => setTab('notes')}>Notes</button>
         <button className="control" aria-pressed={active === 'files'} onClick={() => setTab('files')}>Files</button>
       </nav>
-      {active === 'pages' && pages ? <PagesTab {...pages} /> : <FilesTab {...files} />}
+      {active === 'pages' && pages ? <PagesTab {...pages} />
+        : active === 'notes' ? <NotesTab notes={notes} open={openNote} /> : <FilesTab {...files} />}
     </aside>
   )
 }

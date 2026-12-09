@@ -168,18 +168,34 @@ func (a *App) UpdateSettings(settings domain.StudioPreferences) (*domain.Documen
 }
 
 func (a *App) ExtractPages(id string, ids []string) (bool, error) {
-	title, pages, sources, err := a.extraction(id, ids)
+	if len(ids) == 0 {
+		return false, fmt.Errorf("select at least one page")
+	}
+	state, pages, sources, err := a.exportSnapshot(id, ids)
 	if err != nil {
 		return false, err
 	}
+	return a.savePDF(state, pages, sources, "Extract selected pages",
+		fmt.Sprintf("%s (extracted %dp).pdf", safeName(state.Title), len(pages)))
+}
+
+func (a *App) ExportFinalPDF(id string) (bool, error) {
+	state, pages, sources, err := a.exportSnapshot(id, nil)
+	if err != nil {
+		return false, err
+	}
+	return a.savePDF(state, pages, sources, "Export final PDF", strings.TrimSuffix(safeName(state.Title), ".pdf")+".pdf")
+}
+
+func (a *App) savePDF(state domain.DocumentState, pages []domain.PageRef, sources map[string][]byte, title, filename string) (bool, error) {
 	select {
 	case <-a.ready:
 	case <-a.lifetime.Done():
 		return false, a.lifetime.Err()
 	}
 	path, err := runtime.SaveFileDialog(a.wailsCtx, runtime.SaveDialogOptions{
-		Title:           "Extract selected pages",
-		DefaultFilename: fmt.Sprintf("%s (extracted %dp).pdf", safeName(title), len(pages)),
+		Title:           title,
+		DefaultFilename: filename,
 		Filters:         []runtime.FileFilter{{DisplayName: "PDF documents (*.pdf)", Pattern: "*.pdf"}},
 	})
 	if err != nil || path == "" {
@@ -188,7 +204,7 @@ func (a *App) ExtractPages(id string, ids []string) (bool, error) {
 	if !strings.HasSuffix(strings.ToLower(path), ".pdf") {
 		path += ".pdf"
 	}
-	data, err := pdf.BuildPages(a.lifetime, pages, sources)
+	data, err := pdf.Export(a.lifetime, state, pages, sources)
 	if err != nil {
 		return false, err
 	}
@@ -198,18 +214,21 @@ func (a *App) ExtractPages(id string, ids []string) (bool, error) {
 	return true, nil
 }
 
-func (a *App) extraction(id string, ids []string) (string, []domain.PageRef, map[string][]byte, error) {
+func (a *App) exportSnapshot(id string, ids []string) (domain.DocumentState, []domain.PageRef, map[string][]byte, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	session, err := a.session(id)
 	if err != nil {
-		return "", nil, nil, err
+		return domain.DocumentState{}, nil, nil, err
 	}
-	pages, err := pdf.SelectPages(session.state.Pages, ids)
-	if err != nil {
-		return "", nil, nil, err
+	pages := session.state.Pages
+	if ids != nil {
+		pages, err = pdf.SelectPages(pages, ids)
+		if err != nil {
+			return domain.DocumentState{}, nil, nil, err
+		}
 	}
-	return session.state.Title, pages, maps.Clone(session.sources), nil
+	return session.state, pages, maps.Clone(session.sources), nil
 }
 
 func safeName(title string) string {

@@ -1,5 +1,75 @@
 export namespace domain {
 	
+	export class PointPt {
+	    x: number;
+	    y: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PointPt(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	    }
+	}
+	export class Overlay {
+	    id: string;
+	    pageId: string;
+	    kind: string;
+	    rect: RectPt;
+	    angle: number;
+	    points: PointPt[];
+	    color: string;
+	    fill: string;
+	    width: number;
+	    opacity: number;
+	    text: string;
+	    author: string;
+	    resolved: boolean;
+	    asset: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Overlay(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.pageId = source["pageId"];
+	        this.kind = source["kind"];
+	        this.rect = this.convertValues(source["rect"], RectPt);
+	        this.angle = source["angle"];
+	        this.points = this.convertValues(source["points"], PointPt);
+	        this.color = source["color"];
+	        this.fill = source["fill"];
+	        this.width = source["width"];
+	        this.opacity = source["opacity"];
+	        this.text = source["text"];
+	        this.author = source["author"];
+	        this.resolved = source["resolved"];
+	        this.asset = source["asset"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class TextStyle {
 	    font: string;
 	    fontSize: number;
@@ -223,6 +293,7 @@ export namespace domain {
 	    history: HistoryState;
 	    dirty: boolean;
 	    textEdits: TextBlock[];
+	    overlays: Overlay[];
 	
 	    static createFrom(source: any = {}) {
 	        return new DocumentView(source);
@@ -236,6 +307,7 @@ export namespace domain {
 	        this.history = this.convertValues(source["history"], HistoryState);
 	        this.dirty = source["dirty"];
 	        this.textEdits = this.convertValues(source["textEdits"], TextBlock);
+	        this.overlays = this.convertValues(source["overlays"], Overlay);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -260,6 +332,8 @@ export namespace domain {
 	
 	
 	
+	
+	
 	export class SampleDescriptor {
 	    id: string;
 	    title: string;
@@ -276,6 +350,22 @@ export namespace domain {
 	        this.title = source["title"];
 	        this.category = source["category"];
 	        this.pageCount = source["pageCount"];
+	    }
+	}
+	export class Signature {
+	    id: string;
+	    image: string;
+	    aspectRatio: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Signature(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.image = source["image"];
+	        this.aspectRatio = source["aspectRatio"];
 	    }
 	}
 	
@@ -306,6 +396,7 @@ export namespace domain {
 	    historyLimit: number;
 	    autosaveMs: number;
 	    showHistory: boolean;
+	    reviewerName: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new StudioPreferences(source);
@@ -322,6 +413,7 @@ export namespace domain {
 	        this.historyLimit = source["historyLimit"];
 	        this.autosaveMs = source["autosaveMs"];
 	        this.showHistory = source["showHistory"];
+	        this.reviewerName = source["reviewerName"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

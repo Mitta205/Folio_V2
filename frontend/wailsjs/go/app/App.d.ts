@@ -3,6 +3,8 @@
 import {domain} from '../models';
 import {storage} from '../models';
 
+export function ApplyOverlays(arg1:string,arg2:string,arg3:string,arg4:Array<domain.Overlay>,arg5:Array<string>):Promise<domain.DocumentView>;
+
 export function ApplyText(arg1:string,arg2:string,arg3:string,arg4:Array<domain.TextBlock>):Promise<domain.DocumentView>;
 
 export function CancelRender(arg1:string,arg2:number,arg3:number):Promise<void>;
@@ -15,11 +17,17 @@ export function DefaultSettings():Promise<domain.StudioSettings>;
 
 export function DeleteDraft(arg1:string):Promise<void>;
 
+export function DeleteSignature(arg1:string):Promise<void>;
+
+export function ExportFinalPDF(arg1:string):Promise<boolean>;
+
 export function ExtractPages(arg1:string,arg2:Array<string>):Promise<boolean>;
 
 export function GoToHistory(arg1:string,arg2:number):Promise<domain.DocumentView>;
 
 export function ListDrafts():Promise<Array<storage.DraftInfo>>;
+
+export function ListSignatures():Promise<Array<domain.Signature>>;
 
 export function LoadSettings():Promise<domain.StudioPreferences>;
 
@@ -44,6 +52,8 @@ export function RenderThumbnail(arg1:string,arg2:number):Promise<string>;
 export function Samples():Promise<Array<domain.SampleDescriptor>>;
 
 export function SaveDraft(arg1:string):Promise<void>;
+
+export function SaveSignature(arg1:string):Promise<domain.Signature>;
 
 export function TextPage(arg1:string,arg2:string,arg3:number):Promise<Array<domain.TextBlock>>;
 

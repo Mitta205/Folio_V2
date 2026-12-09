@@ -2,7 +2,11 @@ package storage
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"image"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -22,6 +26,9 @@ func TestEC26RestoreDraftWithSourcesAndKeepDocumentsIsolated(t *testing.T) {
 		{ID: "PAGEA", SourceID: "SOURCEA", Rotation: 90},
 		{ID: "PAGEB"},
 		{ID: "PAGEC", SourceID: "SOURCEB", Index: 1},
+	}, Overlays: []domain.Overlay{
+		{ID: "PEN", PageID: "PAGEA", Kind: "pen", Points: []domain.PointPt{{X: 10, Y: 14}, {X: 20, Y: 30}}},
+		{ID: "NOTE", PageID: "PAGEB", Kind: "note", Text: "Review this page", Resolved: true},
 	}}
 	second := domain.DocumentState{ID: "SECOND", Title: "Two", Pages: []domain.PageRef{{ID: "PAGED"}}}
 	sources := map[string][]byte{"SOURCEA": source, "SOURCEB": bytes.Clone(source)}
@@ -58,6 +65,61 @@ func TestEC26RestoreDraftWithSourcesAndKeepDocumentsIsolated(t *testing.T) {
 	}
 	if err := store.DeleteDraft(".."); err == nil {
 		t.Fatal("invalid draft ID allowed path traversal")
+	}
+}
+
+func TestSavedSignaturesAreReusableAndIndividuallyDeletable(t *testing.T) {
+	root := t.TempDir()
+	store := New(root)
+	var buffer bytes.Buffer
+	if err := png.Encode(&buffer, image.NewNRGBA(image.Rect(0, 0, 60, 30))); err != nil {
+		t.Fatal(err)
+	}
+	data := "data:image/png;base64," + base64.StdEncoding.EncodeToString(buffer.Bytes())
+	first, err := store.SaveSignature(data)
+	if err != nil || first.AspectRatio != 2 || first.Image != data {
+		t.Fatalf("signature dimensions or data were lost: %+v, %v", first, err)
+	}
+	second, err := store.SaveSignature(data)
+	if err != nil || first.ID == second.ID {
+		t.Fatalf("second signature was not saved separately: %+v, %v", second, err)
+	}
+	if _, err := store.SaveSignature("data:image/png;base64,YmFk"); err == nil {
+		t.Fatal("damaged signature was accepted")
+	}
+	store = New(root)
+	if list, err := store.ListSignatures(); err != nil || len(list) != 2 {
+		t.Fatalf("saved signatures were not restored: %+v, %v", list, err)
+	}
+	if err := store.DeleteSignature(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := store.ListSignatures(); err != nil || len(list) != 1 || list[0] != second {
+		t.Fatalf("deleting one signature changed the other: %+v, %v", list, err)
+	}
+}
+
+func TestLegacyPreferencesUseDefaultReviewerName(t *testing.T) {
+	path := t.TempDir()
+	data, err := json.Marshal(domain.DefaultPreferences())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = bytes.Replace(data, []byte(`,"reviewerName":"Reviewer"`), nil, 1)
+	if err := WriteFile(filepath.Join(path, "settings.json"), data); err != nil {
+		t.Fatal(err)
+	}
+	store := New(path)
+	settings, err := store.LoadSettings()
+	if err != nil || settings.ReviewerName != "Reviewer" {
+		t.Fatalf("legacy settings lost the default reviewer: %+v, %v", settings, err)
+	}
+	settings.ReviewerName = "Folio Reviewer"
+	if err := store.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if loaded, err := store.LoadSettings(); err != nil || loaded != settings {
+		t.Fatalf("reviewer preference was not preserved: %+v, %v", loaded, err)
 	}
 }
 

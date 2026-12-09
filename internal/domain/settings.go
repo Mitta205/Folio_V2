@@ -20,6 +20,7 @@ type StudioPreferences struct {
 	HistoryLimit int            `json:"historyLimit"`
 	AutosaveMS   int            `json:"autosaveMs"`
 	ShowHistory  bool           `json:"showHistory"`
+	ReviewerName string         `json:"reviewerName"`
 }
 
 func DefaultSettings() StudioSettings {
@@ -30,6 +31,6 @@ func DefaultPreferences() StudioPreferences {
 	return StudioPreferences{
 		Appearance: DefaultSettings(),
 		DotGrid:    true, PaperShadows: true, Dimensions: true,
-		StartupZoom: "115", ZoomStep: 15, HistoryLimit: 50, AutosaveMS: 2000, ShowHistory: false,
+		StartupZoom: "115", ZoomStep: 15, HistoryLimit: 50, AutosaveMS: 2000, ShowHistory: false, ReviewerName: "Reviewer",
 	}
 }

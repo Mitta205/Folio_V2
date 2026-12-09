@@ -14,6 +14,7 @@ type DocumentState struct {
 	Pages     []PageRef   `json:"pages"`
 	EditCount int         `json:"editCount"`
 	TextEdits []TextBlock `json:"textEdits,omitempty"`
+	Overlays  []Overlay   `json:"overlays,omitempty"`
 }
 
 type HistoryEntry struct {
@@ -34,4 +35,5 @@ type DocumentView struct {
 	History   HistoryState   `json:"history"`
 	Dirty     bool           `json:"dirty"`
 	TextEdits []TextBlock    `json:"textEdits"`
+	Overlays  []Overlay      `json:"overlays"`
 }

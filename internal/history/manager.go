@@ -27,6 +27,7 @@ func New(state domain.DocumentState, label string, limit int) *Manager {
 func clone(state domain.DocumentState) domain.DocumentState {
 	state.Pages = slices.Clone(state.Pages)
 	state.TextEdits = domain.CloneTextBlocks(state.TextEdits)
+	state.Overlays = domain.CloneOverlays(state.Overlays)
 	return state
 }
 

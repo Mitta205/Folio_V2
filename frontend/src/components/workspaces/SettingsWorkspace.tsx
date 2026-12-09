@@ -53,6 +53,8 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
           justify-content: space-between; gap: 10px; min-height: 28px; color: var(--color-ink-secondary); }
         .folio-settings select { min-width: min(160px, 40vw); padding-inline: 8px; background: var(--color-surface-subtle); }
         .folio-settings input { accent-color: var(--color-accent); }
+        .folio-settings .reviewer-name { width: min(160px, 40vw); padding: 4px 8px; color: var(--color-ink);
+          background: var(--color-surface-subtle); border: 1px solid var(--color-border-hairline); border-radius: 5px; }
       `}</style>
       <div className="folio-settings-content">
         <header><h1>Settings</h1><button className="control" onClick={back}>Back to Editor</button></header>
@@ -79,6 +81,14 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
             <SettingSelect label="Auto-Save Interval" value={settings.autosaveMs} options={[[600, '0.6s'], [2000, '2s'], [5000, '5s']]}
               change={(value) => set('autosaveMs', Number(value))} />
             <SettingCheck label="Show On-Screen History Panel" checked={settings.showHistory} change={(value) => set('showHistory', value)} />
+            <label>Default Reviewer Name<input className="reviewer-name" key={settings.reviewerName} maxLength={60}
+              defaultValue={settings.reviewerName} onKeyDown={event => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              }} onBlur={event => {
+                const name = event.currentTarget.value.trim() || 'Reviewer'
+                event.currentTarget.value = name
+                if (name !== settings.reviewerName) set('reviewerName', name)
+              }} /></label>
           </Card>
           <Card title="Storage & Defaults">
             <div className="folio-setting-row">

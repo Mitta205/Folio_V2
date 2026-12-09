@@ -1,62 +1,32 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ApplyText, DefaultPreferences, LoadSettings, OpenDraft, OpenSample, PickTextColor, Samples, TextPage, UpdateSettings } from '../wailsjs/go/app/App'
+import { ApplyText, DefaultPreferences, LoadSettings, OpenDraft, OpenSample, PickTextColor, Samples, UpdateSettings } from '../wailsjs/go/app/App'
 import { domain } from '../wailsjs/go/models'
 import { DocumentStage } from './components/canvas/DocumentStage'
 import { FindReplaceBar, textKey } from './components/canvas/FindReplaceBar'
 import type { FindMarks } from './components/canvas/FindReplaceBar'
 import { HistoryPanel } from './components/canvas/HistoryPanel'
+import { OverlayLayerStyles } from './components/canvas/OverlayLayer'
 import { reflowBlock, TextBlockLayer, TextLayerStyles } from './components/canvas/TextBlockLayer'
 import type { EditTool, TextAction } from './components/canvas/TextBlockLayer'
 import { RightDock } from './components/inspector/RightDock'
+import { OverlayFormatPanel } from './components/inspector/OverlayFormatPanel'
 import { withTextColor } from './components/inspector/TextFormatPanel'
 import type { ColorTarget } from './components/inspector/TextFormatPanel'
 import { LeftStudioRail } from './components/layout/LeftStudioRail'
 import { StudioToolbar } from './components/layout/StudioToolbar'
 import { TopHeaderBar } from './components/layout/TopHeaderBar'
 import type { Mode } from './components/layout/TopHeaderBar'
+import { SignatureModal } from './components/modals/SignatureModal'
 import { PageCardStyles } from './components/rail/PagesTab'
 import { OrganizePagesView } from './components/workspaces/OrganizePagesView'
 import { SettingsWorkspace } from './components/workspaces/SettingsWorkspace'
 import { useDocument } from './hooks/useDocument'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { useOverlayWorkspace } from './hooks/useOverlayWorkspace'
 import { useSettings } from './hooks/useSettings'
+import { useTextPages } from './hooks/useTextPages'
 import { useViewportZoom } from './hooks/useViewportZoom'
 import './styles/tokens.css'
-
-function useTextPages(document: domain.DocumentView | null, report: (reason: unknown) => void) {
-  const [reading, setReading] = useState<{ id: string; pages: domain.TextBlock[][]; failed: boolean }>({ id: '', pages: [], failed: false })
-  const id = document?.id, preview = document?.preview.id, count = document?.pageIds.length ?? 0
-  useEffect(() => {
-    if (!id || !preview) return
-    let active = true
-    void (async () => {
-      const pages: domain.TextBlock[][] = []
-      let failed = false
-      for (let i = 0; i < count && active; i++) {
-        try {
-          pages.push(await TextPage(id, preview, i))
-        } catch (reason) {
-          pages.push([])
-          failed = true
-          if (active) report(reason)
-        }
-        if (active) setReading({ id: preview, pages: [...pages], failed })
-      }
-    })()
-    return () => { active = false }
-  }, [count, id, preview, report])
-  const original = reading.id === preview ? reading.pages : undefined
-  const pages = useMemo(() => {
-    const edits = new Map((document?.textEdits ?? []).map(block => [textKey(block), block]))
-    return (document?.pageIds ?? []).map((pageID, i) => [
-      ...(original?.[i] ?? []).map(block => edits.get(textKey(block)) ?? block),
-      ...(document?.textEdits ?? []).filter(block => block.pageId === pageID &&
-        (!block.isOriginal || !(original?.[i] ?? []).some(base => base.id === block.id))),
-    ])
-  }, [document?.pageIds, document?.textEdits, original])
-  const failed = reading.id === preview && reading.failed
-  return { pages, original, complete: original?.length === count && !failed, failed }
-}
 
 export default function App() {
   const [preferences, setPreferences] = useState<domain.StudioPreferences | null>(null)
@@ -72,6 +42,8 @@ export default function App() {
   const workspace = useDocument(preferences?.autosaveMs ?? 2000)
   const { run, refreshDrafts, report, document, busy } = workspace
   const preview = document?.preview
+  const overlay = useOverlayWorkspace(document, run, report, busy, preferences?.reviewerName?.trim() || 'Reviewer')
+  const stageMode = mode === 'edit' || mode === 'annotate' || mode === 'insert' ? mode : null
   const text = useTextPages(document, report)
   const [tool, setTool] = useState<EditTool>('edit')
   const [formatOpen, setFormatOpen] = useState(true)
@@ -118,13 +90,14 @@ export default function App() {
   }, [changeZoom, fitWidth, mode, preferences, preview])
 
   useLayoutEffect(() => {
-    if (!jump || mode !== 'edit') return
+    if (!jump || !stageMode) return
     const sheet = viewport.current?.querySelector('.page-stack')?.children[jump.index]
     sheet?.scrollIntoView({ block: 'start', inline: 'nearest' })
-  }, [jump, mode, viewport])
+  }, [jump, stageMode, viewport])
 
+  const changeMode = (next: Mode) => { if (next !== mode) { overlay.reset(); setMode(next) } }
   const showPage = (index: number) => {
-    setMode('edit')
+    if (!stageMode) changeMode('edit')
     setJump({ index })
   }
   const commitSettings = async (settings: domain.StudioPreferences) => {
@@ -171,14 +144,18 @@ export default function App() {
     viewport.current?.querySelector(`[data-text-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center', inline: 'nearest' })
   }, [viewport])
   const showFind = () => {
-    if (!document) return false
-    setMode('edit'); setFind(current => current + 1)
+    if (!document || overlay.modal) return false
+    changeMode('edit'); setFind(current => current + 1)
     return true
   }
   useKeyboardShortcuts({
-    undo: workspace.undo, redo: workspace.redo, step, reset, zoomEnabled: mode === 'edit' && !!document, find: showFind,
+    undo: workspace.undo, redo: workspace.redo, step, reset, zoomEnabled: !!stageMode && !!document && !overlay.modal, find: showFind,
     escape: () => {
-      if (mode !== 'edit') return false
+      if (mode !== 'edit') {
+        if (overlay.placement) { overlay.cancel(); return true }
+        if (stageMode && overlay.selected) { overlay.select(''); return true }
+        return false
+      }
       if (picker) cancelPick()
       else if (find) setFind(0)
       else if (selection) setSelection('')
@@ -186,12 +163,14 @@ export default function App() {
       return true
     },
     clearText: () => {
-      if (mode !== 'edit' || !selected || tool === 'pan' || picker) return false
+      if (mode !== 'edit') return !!stageMode && !overlay.modal && overlay.remove()
+      if (!selected || tool === 'pan' || picker) return false
       if (!busy) applyText(selected.isOriginal ? 'clear' : 'delete', [selected])
       return true
     },
     moveText: (x, y) => {
-      if (mode !== 'edit' || !selected || tool === 'pan' || picker) return false
+      if (mode !== 'edit') return !!stageMode && !overlay.modal && overlay.move(x, y)
+      if (!selected || tool === 'pan' || picker) return false
       if (!busy) applyText('move', [domain.TextBlock.createFrom({
         ...selected, rect: { ...selected.rect, x: selected.rect.x + x, y: selected.rect.y + y },
       })])
@@ -202,8 +181,9 @@ export default function App() {
   const pageControls = document ? { document, busy, show: showPage, edit: workspace.editPages } : null
 
   return (
-    <div className="studio-shell" style={mode === 'edit' ? undefined : { gridTemplateRows: '48px 0 minmax(0, 1fr)' }}>
+    <div className="studio-shell" style={stageMode ? undefined : { gridTemplateRows: '48px 0 minmax(0, 1fr)' }}>
       <style>{`
+        .studio-shell { grid-template-columns: minmax(0, 1fr); }
         .folio-editor-body, .folio-organize, .folio-settings { grid-row: 3; }
         .folio-editor-body:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; }
         .folio-viewer { grid-column: 2; min-width: 0; min-height: 0; display: grid; position: relative; }
@@ -211,20 +191,25 @@ export default function App() {
         .folio-viewer[data-shadows="false"] { --shadow-paper: none; }
         .folio-viewer[data-dimensions="false"] .page-caption { display: none; }
         .folio-pipette { position: absolute; z-index: 3; inset: 12px auto auto 12px; display: flex; align-items: center;
-          gap: 7px; padding: 6px; background: var(--color-surface); border: 1px solid var(--color-border-hairline);
+          max-width: calc(100% - 24px); gap: 7px; padding: 6px; background: var(--color-surface); border: 1px solid var(--color-border-hairline);
           border-radius: 6px; box-shadow: var(--shadow-panel); }
         .folio-pipette span { width: 18px; height: 18px; border: 1px solid var(--color-border-hairline); border-radius: 4px; }
         @media (max-width: 760px) {
-          .studio-toolbar { gap: 6px; padding-inline: 8px; }
-          .studio-toolbar .sample-select { display: none; }
+          .folio-editor-body .folio-rail { width: min(220px, 30vw); }
+          .folio-viewer { --stage-gutter: 16px; }
         }
       `}</style>
       <PageCardStyles />
       <TextLayerStyles />
-      <TopHeaderBar key={document?.id} title={preview?.title} mode={mode} busy={busy} onModeChange={setMode}
+      <OverlayLayerStyles />
+      {overlay.imagePicker}
+      {overlay.modal && <SignatureModal close={overlay.closeModal} place={overlay.placeSignature}
+        saved={overlay.signatures} removed={overlay.removeSignature} />}
+      <TopHeaderBar key={document?.id} title={preview?.title} mode={mode} busy={busy} onModeChange={changeMode} onExport={overlay.exportPDF}
         saveStatus={workspace.saveStatus} onRename={workspace.rename} retrySave={workspace.retrySave} />
-      <div hidden={mode !== 'edit'}>
-        <StudioToolbar busy={busy} page={page} pageCount={preview?.pages.length ?? 0}
+      <div hidden={!stageMode}>
+        <StudioToolbar busy={busy} mode={stageMode ?? 'edit'} overlayTool={overlay.tool} onOverlayTool={overlay.changeTool}
+          page={page} pageCount={preview?.pages.length ?? 0}
           zoom={zoom} samples={samples} onOpen={workspace.open} onSample={workspace.openSample}
           onStep={step} onReset={reset} onFit={() => fitWidth(preview?.pages[page - 1]?.widthPt ?? 0)}
           sidebar={sidebar} history={document?.history} historyOpen={preferences?.showHistory ?? false}
@@ -232,18 +217,26 @@ export default function App() {
           tool={tool} onTool={next => { cancelPick(); setTool(next) }} onFind={showFind}
           inspector={formatOpen} onInspector={() => setFormatOpen(!formatOpen)} />
       </div>
-      <div className="folio-editor-body" hidden={mode !== 'edit'}>
+      <div className="folio-editor-body" hidden={!stageMode}>
         <div hidden={!sidebar} style={{ minHeight: 0 }}>
           {sidebar && <LeftStudioRail pages={pageControls && { ...pageControls, current: page - 1 }}
-            files={{ ...workspace, samples, activeID: document?.id }} />}
+            files={{ ...workspace, samples, activeID: document?.id }} notes={overlay.notes} openNote={note => {
+              overlay.changeTool('select'); overlay.select(note.overlay.id); setMode('annotate'); setJump({ index: note.page })
+            }} />}
         </div>
         <div className="folio-viewer" data-grid={preferences?.dotGrid} data-shadows={preferences?.paperShadows}
           data-dimensions={preferences?.dimensions} data-text-hover="true">
-          <DocumentStage doc={preview ?? null} viewport={viewport} zoom={zoom} busy={busy} onPageChange={setPage} pan={tool === 'pan' && !picker}
-            renderText={index => document && <TextBlockLayer pageID={document.pageIds[index]} zoom={zoom} tool={tool}
+          <DocumentStage doc={preview ?? null} viewport={viewport} zoom={zoom} busy={busy} onPageChange={setPage}
+            pan={mode === 'edit' && tool === 'pan' && !picker} renderText={index => document && <>
+            <TextBlockLayer key={mode === 'edit' ? 'text-edit' : 'text-view'} pageID={document.pageIds[index]} zoom={zoom}
+              tool={mode === 'edit' ? tool : 'pan'}
               blocks={text.pages[index] ?? []} original={text.original?.[index] ?? []} selected={selection} busy={busy}
               marks={marks} colorPreview={textPreview} picking={!!picker} onSelect={setSelection} onApply={applyText}
-              onPick={({ x, y }, commit) => pick(index, x, y, commit)} />} />
+              onPick={({ x, y }, commit) => pick(index, x, y, commit)} />
+            {overlay.render(index, zoom, mode === 'annotate' || mode === 'insert')}
+          </>} />
+          {overlay.placement && <div className="folio-pipette" role="status">Click anywhere on a page to place the {overlay.placement.kind}.
+            <button className="control" onClick={overlay.cancel}>Cancel</button></div>}
           {mode === 'edit' && !!find && <FindReplaceBar focusRequest={find} pages={text.pages} complete={text.complete}
             failed={text.failed} busy={busy} onClose={() => setFind(0)} onMarks={setMarks} onNavigate={navigateFind}
             onReplace={(action, blocks) => applyText(action, blocks.map(block => reflowBlock(block)))} />}
@@ -252,13 +245,15 @@ export default function App() {
             {sampled || 'Pick a color from the page'}
             <button className="control" onClick={cancelPick}>Cancel</button>
           </div>}
-          {mode === 'edit' && document && preferences?.showHistory && <HistoryPanel key={document.id} history={document.history}
+          {stageMode && document && preferences?.showHistory && <HistoryPanel key={document.id} history={document.history}
             busy={busy} undo={workspace.undo} redo={workspace.redo} goTo={workspace.goTo} close={toggleHistory} />}
         </div>
-        {formatOpen && document && <RightDock selected={selected} page={preview?.pages[page - 1]} blockCount={text.pages[page - 1]?.length ?? 0}
+        {formatOpen && document && mode === 'edit' && <RightDock selected={selected} page={preview?.pages[page - 1]} blockCount={text.pages[page - 1]?.length ?? 0}
           busy={busy} originalFonts={fonts} recent={recent} onClose={() => setFormatOpen(false)}
           onChange={updateStyle} onPreview={block => setTextPreview(reflowBlock(block))} onColor={changeColor}
           onPick={target => { setSampled(''); setPicker(target) }} />}
+        {formatOpen && stageMode && stageMode !== 'edit' && <OverlayFormatPanel {...overlay} close={() => setFormatOpen(false)}
+          busy={busy} preview={overlay.setPreview} change={overlay.changeStyle} />}
       </div>
       {mode === 'organize' && pageControls && <OrganizePagesView key={document?.id} {...pageControls}
         merge={workspace.merge} extract={workspace.extract} />}
@@ -266,7 +261,7 @@ export default function App() {
         busy={busy} change={changePreferences} reset={() => void run(async () => commitSettings(await DefaultPreferences()))}
         back={() => setMode('edit')} />}
       {busy && <div className="opening-status" role="status">Working…</div>}
-      {workspace.notice && !busy && <div className="opening-status" role="status">{workspace.notice}</div>}
+      {(overlay.notice || workspace.notice) && !busy && <div className="opening-status" role="status">{overlay.notice || workspace.notice}</div>}
       {workspace.error && (
         <div className="error-toast" role="alert">
           <div><strong>Folio</strong><span>{workspace.error}</span></div>

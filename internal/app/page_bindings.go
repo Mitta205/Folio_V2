@@ -32,6 +32,7 @@ func (d *documentSession) view() *domain.DocumentView {
 		ID: d.state.ID, Preview: preview, PageIDs: ids,
 		History: d.history.Timeline(), Dirty: d.dirty,
 		TextEdits: domain.CloneTextBlocks(d.state.TextEdits),
+		Overlays:  domain.CloneOverlays(d.state.Overlays),
 	}
 }
 
@@ -92,6 +93,7 @@ func (a *App) commitPages(session *documentSession, pages []domain.PageRef, sour
 	state := session.state
 	state.Pages = pages
 	state.TextEdits = pageTextEdits(session, pages, duplicate)
+	state.Overlays = domain.RemapOverlays(session.state, pages, session.preview.Pages, duplicate)
 	preview, err := a.pdf.OpenPages(a.lifetime, state, sources)
 	if err != nil {
 		return nil, err
