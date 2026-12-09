@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { BotMessageSquare, Download, FileText, FolderOpen, Save } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { BotMessageSquare, Download, FileText, FolderOpen, Save, TypeOutline } from 'lucide-react'
 import { Menubar } from 'radix-ui'
 import { Button, IconButton } from '../ui/button'
 import { MenuLabel, type MenuAction } from '../ui/menu'
@@ -17,9 +17,11 @@ type Props = {
   rename: (name: string) => void
   exportPDF: () => void
   assistant: () => void
+  forge: () => void
+  toolSettings: ReactNode
 }
 
-export function TopMenuBar({ menus, title, busy, status, open, save, rename, exportPDF, assistant }: Props) {
+export function TopMenuBar({ menus, title, busy, status, open, save, rename, exportPDF, assistant, forge, toolSettings }: Props) {
   const t = useTranslation()
   const [name, setName] = useState('')
   const [editing, setEditing] = useState(false)
@@ -60,11 +62,16 @@ export function TopMenuBar({ menus, title, busy, status, open, save, rename, exp
       </div>
     </div>
     <div className="folio-action-row">
-      <Button variant="ghost" onClick={open} disabled={busy}><FolderOpen /><span>{t('Open', 'Openen')}</span></Button>
-      <IconButton label={t('Save draft (Ctrl+S)', 'Concept opslaan (Ctrl+S)')} onClick={save} disabled={!title || busy}><Save /></IconButton>
-      <div className="flex-1" />
-      <Button variant="ghost" onClick={assistant}><BotMessageSquare />{t('Assistant', 'Assistent')}</Button>
-      <Button variant="primary" onClick={exportPDF} disabled={!title || busy}><Download />{t('Export PDF', 'PDF exporteren')}</Button>
+      <div className="folio-header-actions">
+        <Button variant="ghost" onClick={open} disabled={busy} aria-label={t('Open', 'Openen')}><FolderOpen /><span>{t('Open', 'Openen')}</span></Button>
+        <IconButton label={t('Save draft (Ctrl+S)', 'Concept opslaan (Ctrl+S)')} onClick={save} disabled={!title || busy}><Save /></IconButton>
+        <Button variant="ghost" onClick={forge} disabled={busy} aria-label="Font Forge" title="Font Forge"><TypeOutline /><span>Font Forge</span></Button>
+      </div>
+      <div className="folio-header-settings">{toolSettings}</div>
+      <div className="folio-header-actions">
+        <Button variant="ghost" onClick={assistant} aria-label={t('Assistant', 'Assistent')}><BotMessageSquare /><span>{t('Assistant', 'Assistent')}</span></Button>
+        <Button variant="primary" onClick={exportPDF} disabled={!title || busy} aria-label={t('Export PDF', 'PDF exporteren')}><Download /><span>{t('Export PDF', 'PDF exporteren')}</span></Button>
+      </div>
     </div>
   </header>
 }

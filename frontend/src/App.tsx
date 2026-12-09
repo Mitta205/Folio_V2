@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { OpenFontDemo, domain } from './services/bridge'
 import { AppShell } from './components/layout/AppShell'
 import { useToolGroups } from './components/layout/ToolRail'
+import { ToolSettings } from './components/layout/ToolSettings'
 import { panelTitle, showPanel } from './components/layout/panelLayout'
 import { StudioCanvas } from './components/canvas/StudioCanvas'
 import { OverlayLayerStyles } from './components/canvas/OverlayLayer'
@@ -46,6 +47,7 @@ function Studio({ preferences, setPreferences }: {
   const { mode, setMode, tool, setTool, view, setView, rulers, api } = useWorkspace()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [forgeOpened, setForgeOpened] = useState(false)
+  const [toolActivated, setToolActivated] = useState(false)
   const [page, setPage] = useState(1)
   const [jump, setJump] = useState<{ index: number }>()
   const [scopeRequest, setScopeRequest] = useState<{ scope: 'block' | 'page' }>()
@@ -63,6 +65,7 @@ function Studio({ preferences, setPreferences }: {
   useEffect(() => {
     setMode('edit')
     setTool('edit')
+    setToolActivated(false)
     setScopeRequest(undefined)
     setPage(1)
   }, [document?.id, setMode, setTool])
@@ -132,8 +135,6 @@ function Studio({ preferences, setPreferences }: {
     chooseOverlay('select', 'annotate')
     overlay.select(item.id)
     showPage(index ?? page - 1)
-    const dock = useWorkspace.getState().api
-    if (dock) showPanel(dock, 'properties', panelTitle('properties', t))
   }
   const { menus, visibility } = useStudioMenus({
     workspace, zoom, preferences, settings: () => setSettingsOpen(true), change: prefs.change,
@@ -172,7 +173,10 @@ function Studio({ preferences, setPreferences }: {
       return true
     },
   })
-  const toolbar = { mode, tool, overlay: overlay.tool, chooseEdit, chooseOverlay, disabled: busy || !document || !!overlay.modal }
+  const toolbar = { mode, tool, overlay: overlay.tool, disabled: busy || !document || !!overlay.modal,
+    chooseEdit: (next: EditTool) => { setToolActivated(true); chooseEdit(next) },
+    chooseOverlay: (next: OverlayTool, target: 'annotate' | 'insert') => { setToolActivated(true); chooseOverlay(next, target) },
+  }
   const tools = useToolGroups(toolbar)
   const pageControls = document ? { document, busy, show: showPage, edit: workspace.editPages } : null
   const current = preview?.pages[page - 1]
@@ -192,7 +196,7 @@ function Studio({ preferences, setPreferences }: {
     </div>}
   </>
   const panels = studioPanels({
-    center, workspace, overlay, fonts, text, mode, page, pageControls, openOverlay, focusText,
+    center, workspace, overlay, fonts, text, page, pageControls, openOverlay, focusText,
     samples: prefs.examples, openSample: prefs.openSample,
     openFont: (family, installed = false) => { fonts.select({ family, installed }); forge() },
     substitute: text.complete && !busy ? (entry, family) => text.apply('style', fontSubstitution(text.pages, entry, family)) : undefined,
@@ -200,10 +204,12 @@ function Studio({ preferences, setPreferences }: {
       selected={text.selected} pageReady={!!text.original?.[page - 1]} complete={text.complete} run={run} busy={busy}
       reviewer={preferences?.reviewerName} highlight={text.setAssistantMark} focus={focusText} scopeRequest={scopeRequest} />,
   })
-  return <AppShell menus={menus} panels={panels} ready={!!preferences} showHistory={preferences?.showHistory ?? false} dragging={workspace.dragging}
+  const toolSettings = view === 'document' && document && <ToolSettings {...{ mode, tool, text, overlay, busy }}
+    activated={toolActivated} installedFonts={fonts.installed} recommendedFonts={fonts.recommended} />
+  return <AppShell menus={menus} panels={panels} ready={!!preferences} dragging={workspace.dragging}
     modalOpen={settingsOpen || overlay.modal} toolbar={{ tools, disabled: toolbar.disabled }}
     header={{ title: preview?.title, busy, status: workspace.saveStatus, open: workspace.open, save: workspace.save,
-      rename: workspace.rename, exportPDF: overlay.exportPDF, assistant: openAssistant }}
+      rename: workspace.rename, exportPDF: overlay.exportPDF, assistant: openAssistant, forge, toolSettings }}
     status={{ page, count: preview?.pages.length ?? 0, zoom: zoom.zoom, busy, jump: showPage,
       dimensions: current && preferences?.dimensions ? Math.round(current.widthPt) + ' × ' + Math.round(current.heightPt) + ' pt' : undefined,
       step: zoom.step, changeZoom: zoom.changeZoom, fit }}>
@@ -218,7 +224,7 @@ function Studio({ preferences, setPreferences }: {
         drafts={workspace.drafts.length} busy={busy} change={settings => {
           if (settings.showHistory !== historyVisible) visibility('history', settings.showHistory)
           prefs.change(settings)
-        }} reset={() => { visibility('history', false); prefs.reset() }} />
+        }} reset={() => { visibility('history', true); prefs.reset() }} />
     </StudioDialog>}
   </AppShell>
 }

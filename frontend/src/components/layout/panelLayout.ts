@@ -1,19 +1,15 @@
-import type { DockviewApi, SerializedDockview } from 'dockview-react'
+import type { DockviewApi, IDockviewPanel, SerializedDockview } from 'dockview-react'
 import { panelIds, type PanelId } from '../../store/workspace'
 
 export const documentPanel = 'document'
-const layoutKey = 'folio.dock.v1'
-export const compactWorkspace = '(max-width: 760px)'
-const keyFor = (compact: boolean) => compact ? layoutKey + '.compact' : layoutKey
-
+const layoutKey = 'folio.dock.v2'
 type Translate = (en: string, nl: string) => string
 
 export function panelTitle(id: string, t: Translate) {
   switch (id) {
     case 'document': return t('Document', 'Document')
     case 'pages': return t('Pages', 'Pagina’s')
-    case 'properties': return t('Properties', 'Eigenschappen')
-    case 'assistant': return t('Assistant', 'Assistent')
+    case 'assistant': return t('AI Assistant', 'AI-assistent')
     case 'notes': return t('Notes', 'Notities')
     case 'files': return t('Files', 'Bestanden')
     case 'fonts': return t('Fonts', 'Lettertypen')
@@ -23,69 +19,80 @@ export function panelTitle(id: string, t: Translate) {
   }
 }
 
+export function isPanelMinimized(panel: IDockviewPanel) {
+  return panel.params?.minimized === true
+}
+
+export function setPanelMinimized(panel: IDockviewPanel, minimized: boolean) {
+  panel.api.updateParameters({ ...panel.params, minimized })
+  panel.group.element.inert = minimized
+  panel.group.element.toggleAttribute('data-folio-minimized', minimized)
+  panel.group.api.setVisible(!minimized)
+  if (!minimized) panel.api.setActive()
+}
+
 export function showPanel(api: DockviewApi, id: PanelId, title: string) {
   const existing = api.getPanel(id)
-  if (existing) { existing.api.setActive(); return }
-  const onRight = id === 'assistant' || id === 'properties'
-  if (window.matchMedia(compactWorkspace).matches) {
-    const width = Math.min(350, api.width - 22)
-    api.addPanel({ id, title, component: 'folio', renderer: 'always',
-      floating: { width, height: Math.min(460, api.height - 24), x: onRight ? api.width - width - 10 : 10, y: 10 } })
+  if (existing) {
+    if (isPanelMinimized(existing)) setPanelMinimized(existing, false)
+    else existing.api.setActive()
     return
   }
-  const peerId = onRight ? id === 'assistant' ? 'properties' : 'assistant'
-    : ['pages', 'files', 'notes', 'fonts', 'objects', 'history'].find(panel => api.getPanel(panel))
-  const peer = peerId && api.getPanel(peerId)
-  api.addPanel({
-    id, title, component: 'folio', renderer: 'always',
-    minimumWidth: onRight ? 240 : 140, initialWidth: onRight ? 340 : 188,
-    position: peer ? { referencePanel: peer, direction: 'within' }
-      : { referencePanel: documentPanel, direction: onRight ? 'right' : 'left' },
-  })
+  const width = Math.min(id === 'assistant' ? 330 : 270, api.width - 24)
+  const height = Math.min(390, api.height - 24)
+  const offset = (api.panels.filter(panel => panel.api.location.type === 'floating').length % 5) * 22
+  api.addPanel({ id, title, component: 'folio', renderer: 'always', minimumWidth: 112, minimumHeight: 65,
+    floating: { width, height, x: (api.width - width) / 2 + offset, y: (api.height - height) / 2 + offset } })
 }
 
-export function resetLayout(api: DockviewApi, t: Translate, showHistory = false, compact = window.matchMedia(compactWorkspace).matches) {
+export function resetLayout(api: DockviewApi, t: Translate) {
   api.clear()
+  const width = api.width || window.innerWidth
   const center = api.addPanel({
-    id: documentPanel, title: panelTitle(documentPanel, t), component: 'folio', minimumWidth: 250,
+    id: documentPanel, title: panelTitle(documentPanel, t), component: 'folio', minimumWidth: 220,
   })
+  const panels = [
+    { id: 'pages', initialWidth: Math.min(206, Math.round(width * 0.18)), position: { referencePanel: documentPanel, direction: 'left' } },
+    { id: 'history', initialHeight: Math.min(235, Math.round((api.height || window.innerHeight) * 0.35)), position: { referencePanel: 'pages', direction: 'below' } },
+    { id: 'assistant', initialWidth: Math.min(330, Math.round(width * 0.30)), position: { referencePanel: documentPanel, direction: 'right' } },
+  ] as const
+  for (const options of panels) {
+    api.addPanel({ ...options, title: panelTitle(options.id, t), component: 'folio', renderer: 'always',
+      minimumWidth: options.id === 'assistant' ? 170 : 112, minimumHeight: 65 })
+  }
   center.group.header.hidden = true
-  center.group.locked = 'no-drop-target'
-  if (compact) return
-  showPanel(api, 'pages', panelTitle('pages', t))
-  if (showHistory) showPanel(api, 'history', panelTitle('history', t))
-  api.getPanel('pages')?.api.setActive()
-  showPanel(api, 'properties', panelTitle('properties', t))
-  showPanel(api, 'assistant', panelTitle('assistant', t))
+  center.api.setActive()
 }
 
-export function restoreLayout(api: DockviewApi, t: Translate, showHistory: boolean, compact: boolean) {
+export function restoreLayout(api: DockviewApi, t: Translate) {
   try {
-    const stored = localStorage.getItem(keyFor(compact))
+    const stored = localStorage.getItem(layoutKey)
     if (stored) {
       const state: SerializedDockview = JSON.parse(stored)
       const known = new Set<string>([documentPanel, ...panelIds])
       if (state.panels[documentPanel] && Object.values(state.panels).every(panel => known.has(panel.id))) {
         api.fromJSON(state)
         const center = api.getPanel(documentPanel)
-        if (center) {
+        if (center && api.groups.every(group => group.size === 1)) {
           center.group.header.hidden = true
-          center.group.locked = 'no-drop-target'
-          for (const panel of api.panels) panel.api.setTitle(panelTitle(panel.id, t))
+          for (const panel of api.panels) {
+            panel.api.setTitle(panelTitle(panel.id, t))
+            if (isPanelMinimized(panel)) setPanelMinimized(panel, true)
+          }
           return
         }
       }
     }
   } catch {
-    // A previous or unreadable layout can be replaced by the standard layout.
+    // An unreadable layout can be replaced by the standard layout.
   }
-  resetLayout(api, t, showHistory, compact)
+  resetLayout(api, t)
 }
 
-export function saveLayout(api: DockviewApi, compact: boolean) {
+export function saveLayout(api: DockviewApi) {
   if (!api.getPanel(documentPanel)) return
   try {
-    localStorage.setItem(keyFor(compact), JSON.stringify(api.toJSON()))
+    localStorage.setItem(layoutKey, JSON.stringify(api.toJSON()))
   } catch {
     // Docking still works when local storage is unavailable.
   }

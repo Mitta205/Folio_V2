@@ -4,7 +4,7 @@ import type { DockviewApi } from 'dockview-react'
 import type { EditTool } from '../components/canvas/TextBlockLayer'
 import type { OverlayTool } from '../components/inspector/OverlayFormatPanel'
 
-export const panelIds = ['pages', 'properties', 'assistant', 'notes', 'files', 'fonts', 'history', 'objects'] as const
+export const panelIds = ['pages', 'assistant', 'notes', 'files', 'fonts', 'history', 'objects'] as const
 export type PanelId = typeof panelIds[number]
 export type ToolMode = 'edit' | 'annotate' | 'insert'
 export type CenterView = 'document' | 'organize' | 'forge'

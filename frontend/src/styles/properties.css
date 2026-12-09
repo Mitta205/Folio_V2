@@ -1,20 +1,20 @@
-.folio-format { color: var(--color-ink);
-  background: var(--color-surface); }
-.folio-format fieldset { border: 0; min-width: 0; padding: 12px; margin: 0; }
-.folio-format-fields, .folio-color-body { display: grid; gap: 12px; }
-.folio-format-fields label, .folio-color-body label { display: block; min-width: 0; color: var(--color-ink-secondary); }
-.folio-format-fields output { float: right; font: 11px var(--font-mono); }
-.folio-format-fields input, .folio-format-fields select, .folio-color-body input { width: 100%; min-width: 0; font: inherit; margin: 3px 0 0;
+.folio-format { color: var(--color-ink); background: var(--color-surface); border: 0; min-width: 0; padding: 0; margin: 0; }
+.folio-format-fields { display: flex; align-items: center; gap: 6px; }
+.folio-color-body { display: grid; gap: 12px; }
+.folio-format label, .folio-color-body label { display: block; min-width: 0; color: var(--color-ink-secondary); }
+.folio-format output { font: 11px var(--font-mono); }
+.folio-format input, .folio-format select, .folio-color-body input { width: 100%; min-width: 0; font: inherit;
   color: var(--color-ink); background: var(--color-surface-subtle); border: 1px solid var(--color-border-hairline); border-radius: 5px; }
-.folio-format-fields input:not([type="range"]) { padding: 4px; }
-.folio-format-fields input[type="range"] { accent-color: var(--color-accent); }
+.folio-format input:not([type="range"]), .folio-format select { padding: 4px; }
+.folio-format .folio-font-picker { width: 125px; }
 .folio-format-size, .folio-format-buttons, .folio-color-head, .folio-color-recent { display: flex; gap: 4px; align-items: center; }
-.folio-format-size label { flex: 1; white-space: nowrap; padding-inline-end: 4px; }
-.folio-format-size input { width: 58px; margin: 0; }
-.folio-format-buttons .control { flex: 1; min-width: 0; padding-inline: 3px; }
+.folio-format-size input { width: 50px; }
+.folio-format-fields .folio-format-buttons .control { min-width: 22px; padding-inline: 4px; }
 .folio-format .control[aria-pressed="true"] {
   color: var(--color-accent-ink); background: var(--color-accent-tint); border-color: var(--color-accent); }
-.folio-format-summary { margin: 12px; color: var(--color-ink-secondary); }
+.folio-format-summary { color: var(--color-ink-secondary); }
+.folio-popover.folio-tool-popover { width: min(290px, calc(100vw - 24px)); min-width: 0; padding: 9px;
+  max-height: min(460px, var(--radix-popover-content-available-height)); }
 .folio-text-geometry { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 0; font: 11px var(--font-mono); }
 .folio-text-geometry div { display: flex; justify-content: space-between; padding: 5px; background: var(--color-surface-subtle); }
 .folio-text-geometry dd { margin: 0; }
@@ -28,7 +28,7 @@
   border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; box-shadow: var(--shadow-panel); }
 .folio-rgb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .folio-color-body .folio-hex-input { font: 12px var(--font-mono); }
-.folio-properties-details { border-top: 1px solid var(--color-border-hairline); }
+.folio-properties-details > * + * { border-top: 1px solid var(--color-border-hairline); }
 .folio-properties-details [data-orientation="vertical"] > h3 > button { display: flex; padding: 7px 0; width: 100%; justify-content: space-between; align-items: center; }
 .folio-properties-details [data-state="open"] > svg { rotate: 180deg; }
 .folio-properties-details [data-orientation="vertical"] > h3 { font-size: 12px; }

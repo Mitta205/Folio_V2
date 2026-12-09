@@ -1,16 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { DockviewReact, themeLight, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps, type IDockviewPanelProps } from 'dockview-react'
-import { DropdownMenu } from 'radix-ui'
-import { Ellipsis, ExternalLink, PanelRight, X } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { DockviewReact, themeLight, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps,
+  type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
+import { Minus, Square, X } from 'lucide-react'
 import { useTranslation } from '../../hooks/useSettings'
+import { usePanelDrag } from '../../hooks/usePanelDrag'
 import { useWorkspace, type PanelId } from '../../store/workspace'
-import { IconButton } from '../ui/button'
-import { compactWorkspace, documentPanel, panelTitle, restoreLayout, saveLayout } from './panelLayout'
+import { Button, IconButton } from '../ui/button'
+import { documentPanel, isPanelMinimized, panelTitle, restoreLayout, saveLayout, setPanelMinimized } from './panelLayout'
 import 'dockview-react/dist/styles/dockview.css'
 import '../../styles/dockview.css'
 
 export type PanelContents = Record<PanelId | 'document', ReactNode>
 const PanelContext = createContext<PanelContents | null>(null)
+const PanelDragContext = createContext<ReturnType<typeof usePanelDrag>['bind'] | null>(null)
 
 function PanelContent({ api }: IDockviewPanelProps) {
   const contents = useContext(PanelContext)
@@ -19,93 +21,89 @@ function PanelContent({ api }: IDockviewPanelProps) {
   </div>
 }
 
+function PanelTitle({ api, containerApi }: IDockviewPanelHeaderProps) {
+  const bind = useContext(PanelDragContext)
+  const t = useTranslation()
+  return <span className="folio-panel-title" {...bind?.(api, containerApi)}>{panelTitle(api.id, t)}</span>
+}
+
 const components = { folio: PanelContent }
 const folioTheme = { ...themeLight, name: 'Folio', className: 'dockview-theme-folio', colorScheme: undefined }
 
-function PanelActions({ activePanel, api, containerApi }: IDockviewHeaderActionsProps) {
+function PanelActions({ activePanel }: IDockviewHeaderActionsProps) {
   const t = useTranslation()
   if (!activePanel || activePanel.id === documentPanel) return null
-  const floating = api.location.type === 'floating'
-  const move = () => {
-    if (floating) {
-      const center = containerApi.getPanel(documentPanel)
-      if (center) activePanel.api.moveTo({ group: center.group, position: 'right' })
-    } else {
-      containerApi.addFloatingGroup(activePanel, { width: Math.max(300, api.width), height: 420 })
-    }
-  }
-  return <DropdownMenu.Root>
-    <DropdownMenu.Trigger asChild>
-      <IconButton label={t('Panel options', 'Paneelopties')} className="folio-panel-options"><Ellipsis /></IconButton>
-    </DropdownMenu.Trigger>
-    <DropdownMenu.Portal>
-      <DropdownMenu.Content className="folio-menu" align="end" sideOffset={4}>
-        <DropdownMenu.Item className="folio-menu-item" onSelect={move}>
-          {floating ? <PanelRight size={14} /> : <ExternalLink size={14} />}
-          {floating ? t('Dock panel', 'Paneel vastzetten') : t('Float panel', 'Paneel losmaken')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item className="folio-menu-item" onSelect={() => activePanel.api.close()}>
-          <X size={14} />{t('Close panel', 'Paneel sluiten')}
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu.Portal>
-  </DropdownMenu.Root>
+  const title = panelTitle(activePanel.id, t)
+  return <div className="folio-panel-actions">
+    <IconButton label={t(`Minimize ${title}`, `${title} minimaliseren`)} onClick={() => setPanelMinimized(activePanel, true)}><Minus /></IconButton>
+    <IconButton label={t(`Close ${title}`, `${title} sluiten`)} onClick={() => activePanel.api.close()}><X /></IconButton>
+  </div>
 }
 
-export function DockviewWorkspace({ panels, showHistory }: { panels: PanelContents; showHistory: boolean }) {
+export function DockviewWorkspace({ panels }: { panels: PanelContents }) {
   const t = useTranslation()
+  const root = useRef<HTMLDivElement>(null)
+  const { bind, preview } = usePanelDrag(root)
   const [api, setApi] = useState<DockviewApi | null>(null)
+  const [minimized, setMinimized] = useState<string[]>([])
   const onReady = useCallback(({ api }: DockviewReadyEvent) => {
-    restoreLayout(api, t, showHistory, window.matchMedia(compactWorkspace).matches)
+    restoreLayout(api, t)
     setApi(api)
-  }, [showHistory, t])
+  }, [t])
 
   useEffect(() => {
     if (!api) return
-    const query = window.matchMedia(compactWorkspace)
-    let compact = query.matches
-    const refresh = () => useWorkspace.getState().setDock(api, api.panels.map(panel => panel.id))
+    const refresh = () => {
+      const workspace = useWorkspace.getState()
+      const ids = api.panels.map(panel => panel.id)
+      if (workspace.api !== api || ids.join() !== workspace.panels.join()) workspace.setDock(api, ids)
+      const hidden = api.panels.filter(isPanelMinimized).map(panel => panel.id)
+      setMinimized(current => current.join() === hidden.join() ? current : hidden)
+    }
     refresh()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const layout = api.onDidLayoutChange(() => {
-      clearTimeout(timer)
-      timer = setTimeout(() => saveLayout(api, compact), 150)
-    })
-    const added = api.onDidAddPanel(refresh)
-    const removed = api.onDidRemovePanel(refresh)
-    const flush = () => saveLayout(api, compact)
-    let restoreScroll = 0
-    const resize = () => {
-      if (query.matches === compact) return
-      const before = document.querySelector('.document-stage')
-      const scroll = { left: before?.scrollLeft ?? 0, top: before?.scrollTop ?? 0 }
-      clearTimeout(timer)
-      flush()
-      compact = query.matches
-      restoreLayout(api, t, showHistory, compact)
+    const flush = () => saveLayout(api)
+    const changes = () => {
       refresh()
-      cancelAnimationFrame(restoreScroll)
-      restoreScroll = requestAnimationFrame(() => document.querySelector('.document-stage')?.scrollTo(scroll))
+      clearTimeout(timer)
+      timer = setTimeout(flush, 150)
     }
-    query.addEventListener('change', resize)
+    const subscriptions = [api.onDidLayoutChange(changes), api.onDidAddPanel(changes), api.onDidRemovePanel(changes)]
     window.addEventListener('pagehide', flush)
     return () => {
       clearTimeout(timer)
-      layout.dispose()
-      added.dispose()
-      removed.dispose()
-      cancelAnimationFrame(restoreScroll)
-      query.removeEventListener('change', resize)
+      subscriptions.forEach(subscription => subscription.dispose())
       window.removeEventListener('pagehide', flush)
     }
-  }, [api, showHistory, t])
+  }, [api])
 
   useEffect(() => {
     for (const panel of api?.panels ?? []) panel.api.setTitle(panelTitle(panel.id, t))
   }, [api, t])
 
   return <PanelContext.Provider value={panels}>
-    <DockviewReact className="folio-dock" theme={folioTheme} components={components}
-      rightHeaderActionsComponent={PanelActions} onReady={onReady} />
+    <PanelDragContext.Provider value={bind}>
+      <div className="folio-dock-area">
+        <div className="folio-dock-stage">
+          <DockviewReact ref={root} className="folio-dock" theme={folioTheme} components={components}
+            disableDnd singleTabMode="fullwidth" disableTabsOverflowList floatingGroupDragHandle="tabbar"
+            floatingGroupBounds="boundedWithinViewport" defaultTabComponent={PanelTitle}
+            rightHeaderActionsComponent={PanelActions} onReady={onReady} />
+          {preview && <div className="folio-panel-drop" data-dock={!!preview.side} style={preview.box} aria-hidden="true" />}
+        </div>
+        {minimized.length > 0 && <div className="folio-minimized-panels" role="group" aria-label={t('Minimized panels', 'Geminimaliseerde panels')}>
+          {minimized.map(id => {
+            const panel = api?.getPanel(id)
+            if (!panel) return null
+            const title = panelTitle(id, t)
+            return <div className="folio-minimized-panel" key={id}>
+              <Button size="compact" variant="ghost" aria-label={t(`Restore ${title}`, `${title} herstellen`)}
+                onClick={() => setPanelMinimized(panel, false)}><Square />{title}</Button>
+              <IconButton label={t(`Close ${title}`, `${title} sluiten`)} onClick={() => panel.api.close()}><X /></IconButton>
+            </div>
+          })}
+        </div>}
+      </div>
+    </PanelDragContext.Provider>
   </PanelContext.Provider>
 }

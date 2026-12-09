@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { domain } from '../../services/bridge'
 import { ColorWheelPicker } from './ColorWheelPicker'
 import { prepareFontChoice } from '../panels/FontsPanel'
-import { Accordion } from 'radix-ui'
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ChevronDown } from 'lucide-react'
+import { Accordion, Popover } from 'radix-ui'
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { IconButton } from '../ui/button'
 import { StudioSlider } from '../ui/slider'
 
@@ -15,6 +15,7 @@ type Props = {
   installedFonts: string[]
   recommendedFonts: string[]
   recent: string[]
+  busy: boolean
   onPreview: (block: domain.TextBlock) => void
   onChange: (block: domain.TextBlock, action?: 'style' | 'rotate') => void
   onColor: (target: ColorTarget, color: string) => void
@@ -35,7 +36,7 @@ export function withTextColor(block: domain.TextBlock, target: ColorTarget, colo
     : { ...block, backgroundMode: 'custom', backgroundCustom: color, isModified: true })
 }
 
-export function TextFormatPanel({ block, originalFonts, installedFonts, recommendedFonts, recent, onPreview, onChange, onColor, onPick }: Props) {
+export function TextFormatPanel({ block, originalFonts, installedFonts, recommendedFonts, recent, busy, onPreview, onChange, onColor, onPick }: Props) {
   const t = useTranslation()
   const { style, rect } = block
   const updateStyle = (fields: Partial<domain.TextStyle>) => domain.TextBlock.createFrom({
@@ -57,8 +58,8 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
   const recommended = recommendedFonts.filter(name => ![...originals, ...installedFonts, ...standard].includes(name))
 
   return <div className="folio-format-fields">
-    <label>{t("Font", "Lettertype")}
-      <select value={style.font} onChange={event => {
+    <label className="folio-font-picker">
+      <select aria-label={t("Font", "Lettertype")} value={style.font} onChange={event => {
         const name = event.target.value
         if (recommended.includes(name)) prepareFontChoice(name)
         onChange(updateStyle({ font: name }))
@@ -73,9 +74,8 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
       </select>
     </label>
     <div className="folio-format-size">
-      <label htmlFor="folio-text-size">{t("Size (pt)", "Grootte (pt)")}</label>
       <button className="control icon-button" aria-label={t("Decrease font size", "Lettergrootte verkleinen")} onClick={() => setSize(style.fontSize - 1)}>−</button>
-      <input id="folio-text-size" key={style.fontSize} type="number" step="0.5" min="6" max="144"
+      <input aria-label={t("Size (pt)", "Grootte (pt)")} key={style.fontSize} type="number" step="0.5" min="6" max="144"
         defaultValue={Number(style.fontSize.toFixed(2))}
         onBlur={event => {
           if (event.target.value === event.target.defaultValue) return
@@ -93,46 +93,53 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
       {alignments.map(([name, en, nl, Icon]) => <IconButton key={name} label={t(en, nl)} aria-pressed={style.alignment === name}
         onClick={() => onChange(updateStyle({ alignment: name }))}><Icon /></IconButton>)}
     </div>
-    <Accordion.Root type="multiple" className="folio-properties-details">
-      <Accordion.Item value="typography">
-        <Accordion.Header><Accordion.Trigger>{t('Typography', 'Typografie')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
-        <Accordion.Content className="folio-property-section">
-          <FormatRange label={t("Optical Stroke Thickness", "Optische lijndikte")} min={0} max={1.5} step={0.05} value={style.opticalStroke} unit=" pt"
-            preview={value => onPreview(updateStyle({ opticalStroke: value }))} commit={value => onChange(updateStyle({ opticalStroke: value }))} />
-          <FormatRange label={t("Line height", "Regelafstand")} min={1} max={2.2} step={0.05} value={style.lineHeight} unit="×"
-      preview={value => onPreview(updateStyle({ lineHeight: value }))} commit={value => onChange(updateStyle({ lineHeight: value }))} />
-          <FormatRange label={t("Letter spacing", "Tekenafstand")} min={-1} max={6} step={0.1} value={style.letterSpacing} unit=" pt"
-      preview={value => onPreview(updateStyle({ letterSpacing: value }))} commit={value => onChange(updateStyle({ letterSpacing: value }))} />
-        </Accordion.Content>
-      </Accordion.Item>
-      <Accordion.Item value="background">
-        <Accordion.Header><Accordion.Trigger>{t('Background mask', 'Achtergrondmasker')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
-        <Accordion.Content className="folio-property-section">
-    <label>{t("Background Match", "Achtergrond aanpassen")}
-      <select value={block.backgroundMode} onChange={event => onChange(domain.TextBlock.createFrom({
-        ...block, backgroundMode: event.target.value, backgroundCustom: fill, isModified: true,
-      }))}>
-        <option value="auto">{t("Auto", "Automatisch")}</option><option value="none">{t("None", "Geen")}</option><option value="custom">{t("Custom", "Aangepast")}</option>
-      </select>
-    </label>
-    {block.backgroundMode === 'custom' && colorPicker('background', fill, t('Fill color', 'Vulkleur'))}
-        </Accordion.Content>
-      </Accordion.Item>
-      <Accordion.Item value="geometry">
-        <Accordion.Header><Accordion.Trigger>{t('Size and position', 'Grootte en positie')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
-        <Accordion.Content className="folio-property-section">
-    <div className="folio-format-buttons" role="group" aria-label={t("Text rotation", "Tekstrotatie")}>
-      <button className="control" aria-label={t("Rotate text left 90°", "Tekst 90° linksom draaien")} onClick={() => rotate(-90)}>↶ 90°</button>
-      <span>{block.angle}°</span>
-      <button className="control" aria-label={t("Rotate text right 90°", "Tekst 90° rechtsom draaien")} onClick={() => rotate(90)}>90° ↷</button>
-    </div>
-    <dl className="folio-text-geometry">
-      {Object.entries({ X: rect.x, Y: rect.y, W: rect.w, H: rect.h }).map(([label, value]) =>
-        <div key={label}><dt>{label}</dt><dd>{Number(value.toFixed(2))} pt</dd></div>)}
-    </dl>
-        </Accordion.Content>
-      </Accordion.Item>
-    </Accordion.Root>
+    <Popover.Root>
+      <Popover.Trigger asChild><IconButton label={t('More text settings', 'Meer tekstinstellingen')}><SlidersHorizontal /></IconButton></Popover.Trigger>
+      <Popover.Portal><Popover.Content className="folio-popover folio-tool-popover" sideOffset={7} align="end">
+        <fieldset className="folio-format" disabled={busy}>
+          <Accordion.Root type="multiple" className="folio-properties-details">
+            <Accordion.Item value="typography">
+              <Accordion.Header><Accordion.Trigger>{t('Typography', 'Typografie')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
+              <Accordion.Content className="folio-property-section">
+                <FormatRange label={t("Optical Stroke Thickness", "Optische lijndikte")} min={0} max={1.5} step={0.05} value={style.opticalStroke} unit=" pt"
+                  preview={value => onPreview(updateStyle({ opticalStroke: value }))} commit={value => onChange(updateStyle({ opticalStroke: value }))} />
+                <FormatRange label={t("Line height", "Regelafstand")} min={1} max={2.2} step={0.05} value={style.lineHeight} unit="×"
+                  preview={value => onPreview(updateStyle({ lineHeight: value }))} commit={value => onChange(updateStyle({ lineHeight: value }))} />
+                <FormatRange label={t("Letter spacing", "Tekenafstand")} min={-1} max={6} step={0.1} value={style.letterSpacing} unit=" pt"
+                  preview={value => onPreview(updateStyle({ letterSpacing: value }))} commit={value => onChange(updateStyle({ letterSpacing: value }))} />
+              </Accordion.Content>
+            </Accordion.Item>
+            <Accordion.Item value="background">
+              <Accordion.Header><Accordion.Trigger>{t('Background mask', 'Achtergrondmasker')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
+              <Accordion.Content className="folio-property-section">
+                <label>{t("Background Match", "Achtergrond aanpassen")}
+                  <select value={block.backgroundMode} onChange={event => onChange(domain.TextBlock.createFrom({
+                    ...block, backgroundMode: event.target.value, backgroundCustom: fill, isModified: true,
+                  }))}>
+                    <option value="auto">{t("Auto", "Automatisch")}</option><option value="none">{t("None", "Geen")}</option><option value="custom">{t("Custom", "Aangepast")}</option>
+                  </select>
+                </label>
+                {block.backgroundMode === 'custom' && colorPicker('background', fill, t('Fill color', 'Vulkleur'))}
+              </Accordion.Content>
+            </Accordion.Item>
+            <Accordion.Item value="geometry">
+              <Accordion.Header><Accordion.Trigger>{t('Size and position', 'Grootte en positie')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
+              <Accordion.Content className="folio-property-section">
+                <div className="folio-format-buttons" role="group" aria-label={t("Text rotation", "Tekstrotatie")}>
+                  <button className="control" aria-label={t("Rotate text left 90°", "Tekst 90° linksom draaien")} onClick={() => rotate(-90)}>↶ 90°</button>
+                  <span>{block.angle}°</span>
+                  <button className="control" aria-label={t("Rotate text right 90°", "Tekst 90° rechtsom draaien")} onClick={() => rotate(90)}>90° ↷</button>
+                </div>
+                <dl className="folio-text-geometry">
+                  {Object.entries({ X: rect.x, Y: rect.y, W: rect.w, H: rect.h }).map(([label, value]) =>
+                    <div key={label}><dt>{label}</dt><dd>{Number(value.toFixed(2))} pt</dd></div>)}
+                </dl>
+              </Accordion.Content>
+            </Accordion.Item>
+          </Accordion.Root>
+        </fieldset>
+      </Popover.Content></Popover.Portal>
+    </Popover.Root>
   </div>
 }
 

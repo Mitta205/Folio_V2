@@ -26,6 +26,8 @@
   --dv-scrollbar-background-color: var(--scroll-thumb);
   color: var(--color-ink);
 }
+.folio-dock-area { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.folio-dock-stage { position: relative; min-width: 0; min-height: 0; isolation: isolate; }
 .folio-dock {
   isolation: isolate;
   min-width: 0;
@@ -33,9 +35,21 @@
 }
 
 .dockview-theme-folio .dv-tabs-and-actions-container { border-bottom: 1px solid var(--color-border-hairline); font-size: 12px; }
-.dockview-theme-folio .dv-tab { padding-inline: 8px; }
+.dockview-theme-folio .dv-tab { padding: 0; min-width: 0; }
 .dockview-theme-folio .dv-tab.dv-active-tab { box-shadow: inset 0 2px var(--color-accent); }
-.dockview-theme-folio .folio-panel-options { width: 26px; height: 26px; margin-inline: 3px; }
+.dockview-theme-folio .dv-groupview[data-folio-minimized] { visibility: hidden; }
+.folio-panel-title { display: block; width: 100%; padding-inline: 8px; line-height: 31px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; }
+.folio-panel-title:active { cursor: grabbing; }
+.folio-panel-actions { display: flex; padding-inline: 2px; }
+.folio-panel-actions button, .folio-minimized-panel button:last-child { width: 24px; height: 26px; }
+.folio-panel-drop { position: absolute; z-index: 1; pointer-events: none; border: 2px solid var(--color-accent);
+  border-radius: 4px; background: color-mix(in srgb, var(--color-accent-tint) 75%, transparent); }
+.folio-panel-drop[data-dock="false"] { border-style: dashed; }
+.folio-minimized-panels { display: flex; align-items: center; gap: 5px; padding: 3px 6px; overflow-x: auto;
+  border-top: 1px solid var(--color-border-hairline); background: var(--color-surface-subtle); }
+.folio-minimized-panel { display: flex; align-items: center; border: 1px solid var(--color-border-hairline);
+  border-radius: 5px; background: var(--color-surface); }
 .folio-dock-content, .folio-center { width: 100%; height: 100%; min-width: 0; min-height: 0; }
 .folio-dock-content { overflow: auto; scrollbar-color: var(--scroll-thumb) transparent; }
 .folio-center { position: relative; overflow: hidden; background: var(--color-canvas); }

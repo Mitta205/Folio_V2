@@ -1,5 +1,6 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
+import { Popover } from 'radix-ui'
 import { domain } from '../../services/bridge'
 import { NoteFields, noteColors } from '../panels/NotesPanel'
 
@@ -82,9 +83,9 @@ export function OverlayFormatPanel({ tool, style, selected, radius, setRadius, p
   return <aside className="folio-overlay-format" aria-label={t("Annotation format", "Annotatieopmaak")}>
     <style>{`
       .folio-overlay-format { min-height: 0; background: var(--color-surface); }
-      .folio-overlay-format fieldset { display: grid; gap: 12px; margin: 0; padding: 12px; border: 0; min-width: 0; }
-      .folio-overlay-format label { display: grid; grid-template-columns: 1fr auto; gap: 5px; align-items: center; }
-      .folio-overlay-format input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--color-accent); }
+      .folio-overlay-format fieldset { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+      .folio-overlay-format label { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+      .folio-overlay-format input[type=range] { width: 68px; accent-color: var(--color-accent); }
       .folio-overlay-format input[type=color] { width: 38px; height: 25px; padding: 2px;
         border: 1px solid var(--color-border-hairline); background: var(--color-surface-subtle); }
       .folio-overlay-format output { font: 11px var(--font-mono); color: var(--color-ink-secondary); }
@@ -98,7 +99,12 @@ export function OverlayFormatPanel({ tool, style, selected, radius, setRadius, p
         <span>{Math.round(selected.rect.w)} × {Math.round(selected.rect.h)} pt</span><span>{Math.round(selected.angle)}°</span>
       </div>}
       {kind === 'eraser' && <Slider label={t("Eraser radius", "Gumradius")} value={radius} min={6} max={40} step={1} preview={setRadius} commit={setRadius} />}
-      {selected && kind === 'note' && <NoteFields note={selected} change={change} remove={remove} />}
+      {selected && kind === 'note' && <Popover.Root>
+        <Popover.Trigger asChild><button type="button" className="control">{t('Edit note', 'Notitie bewerken')}</button></Popover.Trigger>
+        <Popover.Portal><Popover.Content className="folio-popover folio-tool-popover" sideOffset={7}>
+          <fieldset className="folio-format" disabled={busy}><NoteFields note={selected} change={change} remove={remove} /></fieldset>
+        </Popover.Content></Popover.Portal>
+      </Popover.Root>}
       {!selected && kind === 'note' && <div className="folio-note-colors" role="group" aria-label={t("New note color", "Kleur van nieuwe notitie")}>
         {noteColors.map(([en, color, nl]) => <button key={color} className="control" title={t(en, nl)} aria-label={t(en, nl)}
           aria-pressed={current.color === color} style={{ backgroundColor: color }} onClick={() => change({ color })} />)}

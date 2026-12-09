@@ -38,7 +38,6 @@ function elapsed(now: number, time: number, t: ReturnType<typeof useTranslation>
 
 export function HistoryPanel({ history, busy, undo, redo, goTo }: Props) {
   const t = useTranslation()
-  const [expanded, setExpanded] = useState(true)
   const [now, setNow] = useState(Date.now)
   const { entries, index } = history
 
@@ -52,7 +51,7 @@ export function HistoryPanel({ history, busy, undo, redo, goTo }: Props) {
       <style>{`
         .folio-history { display: grid; gap: 7px; padding: 9px; background: var(--color-surface); }
         .folio-history header, .folio-history footer { display: flex; align-items: center; gap: 4px; }
-        .folio-history header strong, .folio-history footer span { margin-inline-end: auto; }
+        .folio-history header span, .folio-history footer span { margin-inline-end: auto; }
         .folio-history header span, .folio-history time, .folio-history footer span { color: var(--color-ink-secondary); font-size: 11px; }
         .folio-history ol { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0 2px; overflow: auto;
           max-height: 212px; scrollbar-color: var(--scroll-thumb) transparent; }
@@ -62,27 +61,21 @@ export function HistoryPanel({ history, busy, undo, redo, goTo }: Props) {
         .folio-history li button[aria-current="step"] { background: var(--color-accent-tint); color: var(--color-accent-ink); }
         .folio-history li[data-future="true"] { opacity: .62; }
         .folio-history small { display: block; font-weight: 400; color: var(--color-ink-secondary); }
-        .folio-history p { margin: 0; color: var(--color-ink-secondary); }
       `}</style>
       <header>
-        <strong>{t("History", "Geschiedenis")}</strong><span>{index + 1}/{entries.length}</span>
+        <span>{index + 1}/{entries.length}</span>
         <button className="control icon-button" title={t("Undo", "Ongedaan maken")} aria-label={t("Undo", "Ongedaan maken")} disabled={busy || index === 0} onClick={undo}>↶</button>
         <button className="control icon-button" title={t("Redo", "Opnieuw")} aria-label={t("Redo", "Opnieuw")} disabled={busy || index === entries.length - 1} onClick={redo}>↷</button>
-        <button className="control icon-button" aria-expanded={expanded} aria-label={expanded
-          ? t('Collapse history', 'Geschiedenis inklappen') : t('Expand history', 'Geschiedenis uitklappen')}
-          onClick={() => setExpanded(!expanded)}>{expanded ? '⌄' : '⌃'}</button>
       </header>
-      {expanded ? <>
-        <ol>
-          {entries.map((entry, i) => <li key={i} data-future={i > index}>
-            <button className="control" disabled={busy} aria-current={i === index ? 'step' : undefined} onClick={() => goTo(i)}>
-              <span>{i + 1}</span><span>{t(entry.label, dutchHistoryLabel(entry.label))}{entry.detail && <small>{entry.detail}</small>}</span>
-              <time dateTime={new Date(entry.timeMs).toISOString()}>{elapsed(now, entry.timeMs, t)}</time>
-            </button>
-          </li>)}
-        </ol>
-        <footer><span>{t("Ctrl/⌘ Z · Undo", "Ctrl/⌘ Z · Ongedaan maken")}</span><button className="control" disabled={busy || index === 0} onClick={() => goTo(0)}>{t("Origin", "Begin")}</button></footer>
-      </> : <p>{t(entries[index].label, dutchHistoryLabel(entries[index].label))} · Ctrl/⌘ Z</p>}
+      <ol>
+        {entries.map((entry, i) => <li key={i} data-future={i > index}>
+          <button className="control" disabled={busy} aria-current={i === index ? 'step' : undefined} onClick={() => goTo(i)}>
+            <span>{i + 1}</span><span>{t(entry.label, dutchHistoryLabel(entry.label))}{entry.detail && <small>{entry.detail}</small>}</span>
+            <time dateTime={new Date(entry.timeMs).toISOString()}>{elapsed(now, entry.timeMs, t)}</time>
+          </button>
+        </li>)}
+      </ol>
+      <footer><span>{t("Ctrl/⌘ Z · Undo", "Ctrl/⌘ Z · Ongedaan maken")}</span><button className="control" disabled={busy || index === 0} onClick={() => goTo(0)}>{t("Origin", "Begin")}</button></footer>
     </aside>
   )
 }

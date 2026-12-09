@@ -70,7 +70,11 @@
   min-height: 34px;
   border-bottom: 1px solid var(--color-border-hairline);
 }
-.folio-action-row { min-height: 40px; }
+.folio-action-row { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; min-height: 40px; }
+.folio-header-actions { display: flex; align-items: center; gap: 2px; }
+.folio-header-settings { display: flex; justify-content: safe center; align-items: center; min-width: 0;
+  overflow: auto; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.folio-header-settings > * { flex: 0 0 auto; }
 .folio-wordmark { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 720; margin-inline-end: 8px; }
 .folio-wordmark svg { color: var(--color-accent-ink); }
 .folio-menubar { display: flex; align-items: center; gap: 2px; min-width: max-content; }
@@ -146,6 +150,9 @@
 .folio-local-tabs > button[data-state="active"] { background: var(--color-accent-tint); color: var(--color-accent-ink); }
 @media (max-width: 710px) {
   .folio-wordmark span, .folio-document-name [role="status"], .folio-status-info { display: none; }
+}
+@media (max-width: 1000px) {
+  .folio-header-actions button > span { display: none; }
 }
 @layer base {
   h1, h2, h3 { font-weight: 650; }

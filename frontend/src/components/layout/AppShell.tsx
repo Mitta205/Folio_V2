@@ -17,14 +17,13 @@ type Props = {
   status: ComponentProps<typeof StatusBar>
   menus: MenuGroup[]
   panels: PanelContents
-  showHistory: boolean
   dragging: boolean
   modalOpen: boolean
   ready: boolean
   children?: ReactNode
 }
 
-export function AppShell({ header, toolbar, status, menus, panels, showHistory, dragging, modalOpen, ready, children }: Props) {
+export function AppShell({ header, toolbar, status, menus, panels, dragging, modalOpen, ready, children }: Props) {
   const t = useTranslation()
   const [palette, setPalette] = useState(false)
   const togglePalette = () => setPalette(value => !value)
@@ -43,7 +42,7 @@ export function AppShell({ header, toolbar, status, menus, panels, showHistory, 
       <TopMenuBar {...header} menus={menuBar} />
       <div className="folio-workspace">
         <ToolRail {...toolbar} />
-        {ready ? <DockviewWorkspace panels={panels} showHistory={showHistory} />
+        {ready ? <DockviewWorkspace panels={panels} />
           : <p className="empty-stage" role="status">{t('Loading Folio…', 'Folio laden…')}</p>}
       </div>
       <StatusBar {...status} />
