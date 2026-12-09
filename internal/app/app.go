@@ -19,6 +19,7 @@ type App struct {
 	store    *storage.Store
 	settings domain.StudioPreferences
 	active   *documentSession
+	text     textResources
 }
 
 func New(renderer pdf.PageRenderer) (*App, func(context.Context), func(context.Context)) {

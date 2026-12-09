@@ -1,5 +1,107 @@
 export namespace domain {
 	
+	export class TextStyle {
+	    font: string;
+	    fontSize: number;
+	    bold: boolean;
+	    italic: boolean;
+	    underline: boolean;
+	    strike: boolean;
+	    alignment: string;
+	    lineHeight: number;
+	    letterSpacing: number;
+	    opticalStroke: number;
+	    ink: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TextStyle(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.font = source["font"];
+	        this.fontSize = source["fontSize"];
+	        this.bold = source["bold"];
+	        this.italic = source["italic"];
+	        this.underline = source["underline"];
+	        this.strike = source["strike"];
+	        this.alignment = source["alignment"];
+	        this.lineHeight = source["lineHeight"];
+	        this.letterSpacing = source["letterSpacing"];
+	        this.opticalStroke = source["opticalStroke"];
+	        this.ink = source["ink"];
+	    }
+	}
+	export class RectPt {
+	    x: number;
+	    y: number;
+	    w: number;
+	    h: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RectPt(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.w = source["w"];
+	        this.h = source["h"];
+	    }
+	}
+	export class TextBlock {
+	    id: string;
+	    pageId: string;
+	    text: string;
+	    rect: RectPt;
+	    angle: number;
+	    style: TextStyle;
+	    isOriginal: boolean;
+	    isModified: boolean;
+	    originalLineRects: RectPt[];
+	    background: string;
+	    backgroundMode: string;
+	    backgroundCustom: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TextBlock(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.pageId = source["pageId"];
+	        this.text = source["text"];
+	        this.rect = this.convertValues(source["rect"], RectPt);
+	        this.angle = source["angle"];
+	        this.style = this.convertValues(source["style"], TextStyle);
+	        this.isOriginal = source["isOriginal"];
+	        this.isModified = source["isModified"];
+	        this.originalLineRects = this.convertValues(source["originalLineRects"], RectPt);
+	        this.background = source["background"];
+	        this.backgroundMode = source["backgroundMode"];
+	        this.backgroundCustom = source["backgroundCustom"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class HistoryEntry {
 	    label: string;
 	    detail: string;
@@ -120,6 +222,7 @@ export namespace domain {
 	    pageIds: string[];
 	    history: HistoryState;
 	    dirty: boolean;
+	    textEdits: TextBlock[];
 	
 	    static createFrom(source: any = {}) {
 	        return new DocumentView(source);
@@ -132,6 +235,7 @@ export namespace domain {
 	        this.pageIds = source["pageIds"];
 	        this.history = this.convertValues(source["history"], HistoryState);
 	        this.dirty = source["dirty"];
+	        this.textEdits = this.convertValues(source["textEdits"], TextBlock);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -152,6 +256,7 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
 	
 	
 	
@@ -237,6 +342,8 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
+	
 
 }
 

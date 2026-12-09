@@ -1,5 +1,6 @@
 import type { domain } from '../../../wailsjs/go/models'
 import { maxZoom, minZoom } from '../../hooks/useViewportZoom'
+import type { EditTool } from '../canvas/TextBlockLayer'
 
 type Props = {
   busy: boolean
@@ -19,14 +20,29 @@ type Props = {
   onHistory: () => void
   onUndo: () => void
   onRedo: () => void
+  tool: EditTool
+  onTool: (tool: EditTool) => void
+  onFind: () => void
+  inspector: boolean
+  onInspector: () => void
 }
+
+const tools: [EditTool, string][] = [['edit', 'Edit Text'], ['add', 'Add Text'], ['select', 'Select'], ['pan', 'Pan']]
 
 export function StudioToolbar({
   busy, page, pageCount, zoom, samples, onOpen, onSample, onStep, onReset, onFit,
   sidebar, history, historyOpen, onSidebar, onHistory, onUndo, onRedo,
+  tool, onTool, onFind, inspector, onInspector,
 }: Props) {
   return (
     <div className="studio-toolbar" role="group" aria-label="Document controls">
+      <style>{`
+        .studio-toolbar { gap: clamp(4px, .7vw, 12px); overflow-x: auto; scrollbar-width: thin; }
+        .folio-edit-tools { display: flex; gap: 3px; flex: none; }
+        .folio-edit-tools .control[aria-pressed="true"], .folio-find .control[aria-pressed="true"] {
+          color: var(--color-accent-ink); background: var(--color-accent-tint); border-color: var(--color-accent); }
+        @media (max-width: 1050px) { .studio-toolbar .sample-select { display: none; } }
+      `}</style>
       <button className="control icon-button" aria-pressed={sidebar} aria-label="Sidebar" title="Sidebar" onClick={onSidebar}>
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14" /></svg>
       </button>
@@ -51,6 +67,11 @@ export function StudioToolbar({
       <button className="control" disabled={busy || !history} aria-pressed={historyOpen} onClick={onHistory} title="History">
         History {history && <span className="page-count">{history.index + 1}/{history.entries.length}</span>}
       </button>
+      <div className="folio-edit-tools" role="group" aria-label="Text tools">
+        {tools.map(([id, label]) => <button key={id} className="control" disabled={busy || !pageCount}
+          aria-pressed={tool === id} onClick={() => onTool(id)}>{label}</button>)}
+      </div>
+      <button className="control" disabled={!pageCount} onClick={onFind} title="Find (Ctrl/⌘ F)">Find</button>
       <div className="toolbar-spacer" />
       {pageCount > 0 && (
         <span className="page-count" aria-label={`Page ${page} of ${pageCount}`}>{page} / {pageCount}</span>
@@ -70,6 +91,7 @@ export function StudioToolbar({
           <path d="M3.5 5.5v13m17-13v13M7 12h10m-7-3-3 3 3 3m4-6 3 3-3 3" />
         </svg>
       </button>
+      <button className="control" disabled={!pageCount} aria-pressed={inspector} onClick={onInspector}>Format</button>
     </div>
   )
 }

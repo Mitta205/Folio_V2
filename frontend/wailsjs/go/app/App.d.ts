@@ -3,6 +3,8 @@
 import {domain} from '../models';
 import {storage} from '../models';
 
+export function ApplyText(arg1:string,arg2:string,arg3:string,arg4:Array<domain.TextBlock>):Promise<domain.DocumentView>;
+
 export function CancelRender(arg1:string,arg2:number,arg3:number):Promise<void>;
 
 export function ChoosePDF():Promise<string>;
@@ -31,6 +33,8 @@ export function OpenSample(arg1:string):Promise<domain.DocumentView>;
 
 export function PageAction(arg1:string,arg2:string,arg3:Array<string>):Promise<domain.DocumentView>;
 
+export function PickTextColor(arg1:string,arg2:number,arg3:number,arg4:number):Promise<string>;
+
 export function RenameDocument(arg1:string,arg2:string):Promise<domain.DocumentView>;
 
 export function RenderPage(arg1:string,arg2:number,arg3:number,arg4:number,arg5:number):Promise<string>;
@@ -40,5 +44,7 @@ export function RenderThumbnail(arg1:string,arg2:number):Promise<string>;
 export function Samples():Promise<Array<domain.SampleDescriptor>>;
 
 export function SaveDraft(arg1:string):Promise<void>;
+
+export function TextPage(arg1:string,arg2:string,arg3:number):Promise<Array<domain.TextBlock>>;
 
 export function UpdateSettings(arg1:domain.StudioPreferences):Promise<domain.DocumentView>;

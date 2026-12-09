@@ -9,10 +9,11 @@ type PageRef struct {
 }
 
 type DocumentState struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	Pages     []PageRef `json:"pages"`
-	EditCount int       `json:"editCount"`
+	ID        string      `json:"id"`
+	Title     string      `json:"title"`
+	Pages     []PageRef   `json:"pages"`
+	EditCount int         `json:"editCount"`
+	TextEdits []TextBlock `json:"textEdits,omitempty"`
 }
 
 type HistoryEntry struct {
@@ -27,9 +28,10 @@ type HistoryState struct {
 }
 
 type DocumentView struct {
-	ID      string         `json:"id"`
-	Preview StudioDocument `json:"preview"`
-	PageIDs []string       `json:"pageIds"`
-	History HistoryState   `json:"history"`
-	Dirty   bool           `json:"dirty"`
+	ID        string         `json:"id"`
+	Preview   StudioDocument `json:"preview"`
+	PageIDs   []string       `json:"pageIds"`
+	History   HistoryState   `json:"history"`
+	Dirty     bool           `json:"dirty"`
+	TextEdits []TextBlock    `json:"textEdits"`
 }

@@ -229,6 +229,20 @@ func (s *Service) OpenPages(ctx context.Context, state domain.DocumentState, sou
 	return s.open(ctx, "Preview.pdf", data)
 }
 
+// RotatePageText carries text edits to the orientation of the re-extracted page.
+func RotatePageText(block domain.TextBlock, size domain.PageDescriptor, delta int) domain.TextBlock {
+	if delta == 0 {
+		return block
+	}
+	block.Rect = rotateTextRect(block.Rect, size.WidthPt, size.HeightPt, delta)
+	block.Angle = (block.Angle + delta) % 360
+	block.OriginalLineRects = slices.Clone(block.OriginalLineRects)
+	for i, rect := range block.OriginalLineRects {
+		block.OriginalLineRects[i] = rotateTextRect(rect, size.WidthPt, size.HeightPt, delta)
+	}
+	return block
+}
+
 func (s *Service) RenderThumbnail(id string, index int) (string, error) {
 	src := s.sources.get(id)
 	if src == nil || src.ctx.Err() != nil {

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { domain } from '../../../wailsjs/go/models'
 import { CancelRender, RenderPage, errorMessage } from '../../services/bridge'
 
@@ -9,6 +9,7 @@ type Props = {
   viewport: RefObject<HTMLElement | null>
   zoom: number
   dpr: number
+  children?: ReactNode
 }
 
 async function preparePreview(url: string) {
@@ -27,7 +28,7 @@ async function preparePreview(url: string) {
 
 const dimension = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
-export function PageSheet({ documentId, page, viewport, zoom, dpr }: Props) {
+export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: Props) {
   const figure = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const token = useRef(0)
@@ -102,6 +103,7 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr }: Props) {
     <figure className="page-sheet" ref={figure}>
       <div className="page-paper" style={{ width: page.widthPt * zoom, height: page.heightPt * zoom }}>
         <canvas ref={canvas} role="img" aria-label={`PDF page ${pageNumber}`} />
+        {children}
         {near && !ready && !error && <span className="page-placeholder">Rendering page {pageNumber}…</span>}
         {error && (
           <div className={`preview-error ${ready ? 'preview-error-inline' : ''}`} role="alert">

@@ -31,6 +31,7 @@ func (d *documentSession) view() *domain.DocumentView {
 	return &domain.DocumentView{
 		ID: d.state.ID, Preview: preview, PageIDs: ids,
 		History: d.history.Timeline(), Dirty: d.dirty,
+		TextEdits: domain.CloneTextBlocks(d.state.TextEdits),
 	}
 }
 
@@ -61,7 +62,11 @@ func (a *App) PageAction(id, action string, ids []string) (*domain.DocumentView,
 		return nil, err
 	}
 	label, detail := pageActionLabel(action, len(ids))
-	return a.commitPages(session, pages, session.sources, label, detail)
+	var duplicate string
+	if action == "duplicate" {
+		duplicate = ids[0]
+	}
+	return a.commitPages(session, pages, session.sources, label, detail, duplicate)
 }
 
 func pageActionLabel(action string, count int) (string, string) {
@@ -83,9 +88,10 @@ func pageActionLabel(action string, count int) (string, string) {
 	}
 }
 
-func (a *App) commitPages(session *documentSession, pages []domain.PageRef, sources map[string][]byte, label, detail string) (*domain.DocumentView, error) {
+func (a *App) commitPages(session *documentSession, pages []domain.PageRef, sources map[string][]byte, label, detail, duplicate string) (*domain.DocumentView, error) {
 	state := session.state
 	state.Pages = pages
+	state.TextEdits = pageTextEdits(session, pages, duplicate)
 	preview, err := a.pdf.OpenPages(a.lifetime, state, sources)
 	if err != nil {
 		return nil, err
@@ -93,6 +99,46 @@ func (a *App) commitPages(session *documentSession, pages []domain.PageRef, sour
 	session.preview = preview
 	session.sources = sources
 	return commitChange(session, state, label, detail), nil
+}
+
+func pageTextEdits(session *documentSession, next []domain.PageRef, duplicate string) []domain.TextBlock {
+	edits := domain.CloneTextBlocks(session.state.TextEdits)
+	if len(edits) == 0 {
+		return nil
+	}
+	previous := make(map[string]int, len(session.state.Pages))
+	current := make(map[string]domain.PageRef, len(next))
+	for i, page := range session.state.Pages {
+		previous[page.ID] = i
+	}
+	var newPage string
+	for i, page := range next {
+		current[page.ID] = page
+		if duplicate != "" && i > 0 && next[i-1].ID == duplicate {
+			newPage = page.ID
+		}
+	}
+	return updatePageText(edits, previous, current, session, duplicate, newPage)
+}
+
+func updatePageText(edits []domain.TextBlock, previous map[string]int, current map[string]domain.PageRef, session *documentSession,
+	duplicate, newPage string) []domain.TextBlock {
+	kept := make([]domain.TextBlock, 0, len(edits))
+	for _, block := range edits {
+		page, exists := current[block.PageID]
+		index, wasPresent := previous[block.PageID]
+		if !exists || !wasPresent {
+			continue
+		}
+		delta := (page.Rotation - session.state.Pages[index].Rotation + 360) % 360
+		block = pdf.RotatePageText(block, session.preview.Pages[index], delta)
+		kept = append(kept, block)
+		if newPage != "" && block.PageID == duplicate {
+			block.PageID = newPage
+			kept = append(kept, block)
+		}
+	}
+	return kept
 }
 
 func commitChange(session *documentSession, state domain.DocumentState, label, detail string) *domain.DocumentView {
@@ -152,7 +198,7 @@ func (a *App) MergePDF(id string) (*domain.DocumentView, error) {
 	}
 	sources := maps.Clone(session.sources)
 	sources[added[0].SourceID] = data
-	return a.commitPages(session, pages, sources, fmt.Sprintf("Merged %d pages", len(added)), "")
+	return a.commitPages(session, pages, sources, fmt.Sprintf("Merged %d pages", len(added)), "", "")
 }
 
 func (a *App) RenameDocument(id, title string) (*domain.DocumentView, error) {
