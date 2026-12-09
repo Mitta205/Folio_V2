@@ -32,7 +32,31 @@ jobs:
         run: choco install nsis -y
 
       - name: Build Windows Installer
-        run: wails build -nsis -ldflags "-X main.Version=${{ github.ref_name }}"
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $number = '0|[1-9][0-9]*'
+          $prerelease = "$number|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*"
+          $metadata = '[0-9A-Za-z-]+'
+          $pattern = "\Av(?<core>(?:$number)\.(?:$number)\.(?:$number))(?:-(?:$prerelease)(?:\.(?:$prerelease))*)?(?:\+$metadata(?:\.$metadata)*)?\z"
+          if ($env:RELEASE_TAG -cnotmatch $pattern) {
+            throw "Release tag '$env:RELEASE_TAG' must be a semantic version such as v1.2.3."
+          }
+
+          $windowsVersion = $Matches['core']
+          foreach ($component in $windowsVersion.Split('.')) {
+            if ($component.Length -gt 5 -or [int]$component -gt 65535) {
+              throw "Windows version component '$component' exceeds 65535."
+            }
+          }
+
+          $configPath = (Resolve-Path -LiteralPath 'wails.json').Path
+          $config = Get-Content -Raw -Encoding utf8 -LiteralPath $configPath | ConvertFrom-Json
+          $config.info.productVersion = $windowsVersion
+          [System.IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json -Depth 20))
+
+          wails build -nsis -ldflags "-X main.Version=$env:RELEASE_TAG"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

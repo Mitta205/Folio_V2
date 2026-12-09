@@ -284,7 +284,7 @@ button:disabled, select:disabled { cursor: default; opacity: .46; }
 .preview-error { width: min(280px, 90%); display: grid; justify-items: start; gap: 8px; }
 .preview-error-inline { inset: auto auto 12px 50%; transform: translateX(-50%); }
 
-.opening-status, .error-toast {
+.opening-status, .error-toast, .update-toast {
   position: fixed;
   inset: auto 20px 20px auto;
   max-width: min(440px, calc(100% - 40px));
@@ -300,6 +300,17 @@ button:disabled, select:disabled { cursor: default; opacity: .46; }
 .error-toast strong, .error-toast span { display: block; overflow-wrap: anywhere; }
 .error-toast strong { color: var(--color-danger); }
 .error-toast span { color: var(--color-ink-secondary); margin-top: 3px; }
+
+.update-toast {
+  inset: auto auto 20px 20px;
+  display: grid;
+  gap: 8px;
+  max-width: min(320px, calc(100% - 40px));
+  overflow-wrap: anywhere;
+}
+
+.update-toast-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.update-toast-error { color: var(--color-danger); }
 
 .drop-overlay {
   position: fixed;

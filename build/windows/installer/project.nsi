@@ -83,8 +83,39 @@ OutFile "..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the inst
 !endif # Default installing folder ($PROGRAMFILES is Program Files folder).
 ShowInstDetails show # This will always show the installation details.
 
+Var UpdatePID
+
 Function .onInit
    !insertmacro wails.checkArchitecture
+   ${GetParameters} $0
+   ${GetOptions} $0 "/UPDATEPID=" $UpdatePID
+   StrCmp $UpdatePID "" updateReady
+
+   # Folio quits after Windows accepts the installer launch. Wait for its executable to unlock.
+   System::Call 'kernel32::OpenProcess(i 0x00100000, i 0, i $UpdatePID) p .r0 ?e'
+   Pop $1
+   StrCmp $0 0 0 waitForFolio
+   StrCmp $1 87 updateReady updateFailed # ERROR_INVALID_PARAMETER: process already exited
+
+   waitForFolio:
+   System::Call 'kernel32::WaitForSingleObject(p r0, i 60000) i .r1'
+   System::Call 'kernel32::CloseHandle(p r0)'
+   StrCmp $1 0 updateReady
+
+   updateFailed:
+   SetErrorLevel 1
+   Abort
+
+   updateReady:
+   ClearErrors
+FunctionEnd
+
+Function .onInstSuccess
+    ${If} $UpdatePID != ""
+        # Ask the desktop shell to open Folio in the user's session after the elevated install.
+        System::Call 'kernel32::SetEnvironmentVariableW(w "FOLIO_UPDATE_EXECUTABLE", w "$INSTDIR\${PRODUCT_EXECUTABLE}")'
+        Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -Command "$$shell = New-Object -ComObject Shell.Application; $$hwnd = 0; $$desktop = $$shell.Windows().FindWindowSW(0, 0, 8, [ref]$$hwnd, 1); $$desktop.Document.Application.ShellExecute($$env:FOLIO_UPDATE_EXECUTABLE, '', '', 'open', 1)"`
+    ${EndIf}
 FunctionEnd
 
 Section
@@ -94,7 +125,13 @@ Section
 
     SetOutPath $INSTDIR
 
+    ClearErrors
     !insertmacro wails.files
+    ${If} $UpdatePID != ""
+    ${AndIf} ${Errors}
+        SetErrorLevel 1
+        Abort
+    ${EndIf}
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"

@@ -94,6 +94,10 @@ export function GoToHistory(arg1, arg2) {
   return window['go']['app']['App']['GoToHistory'](arg1, arg2);
 }
 
+export function InstallUpdate() {
+  return window['go']['app']['App']['InstallUpdate']();
+}
+
 export function ListDrafts() {
   return window['go']['app']['App']['ListDrafts']();
 }
@@ -144,6 +148,10 @@ export function PickTextColor(arg1, arg2, arg3, arg4) {
 
 export function PreviewHybridFont(arg1, arg2, arg3) {
   return window['go']['app']['App']['PreviewHybridFont'](arg1, arg2, arg3);
+}
+
+export function ReadyUpdate() {
+  return window['go']['app']['App']['ReadyUpdate']();
 }
 
 export function RemoveStudioFont(arg1) {

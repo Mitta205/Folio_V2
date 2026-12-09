@@ -49,6 +49,8 @@ export function FontLibrary():Promise<Array<domain.FontPreview>>;
 
 export function GoToHistory(arg1:string,arg2:number):Promise<domain.DocumentView>;
 
+export function InstallUpdate():Promise<void>;
+
 export function ListDrafts():Promise<Array<storage.DraftInfo>>;
 
 export function ListSignatures():Promise<Array<domain.Signature>>;
@@ -74,6 +76,8 @@ export function PageAction(arg1:string,arg2:string,arg3:Array<string>):Promise<d
 export function PickTextColor(arg1:string,arg2:number,arg3:number,arg4:number):Promise<string>;
 
 export function PreviewHybridFont(arg1:domain.HybridFontFamily,arg2:string,arg3:number):Promise<domain.FontPreview>;
+
+export function ReadyUpdate():Promise<string>;
 
 export function RemoveStudioFont(arg1:string):Promise<void>;
 

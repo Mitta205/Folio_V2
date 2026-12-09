@@ -30,7 +30,7 @@ func main() {
 		}
 	}()
 
-	studio, startup, shutdown := app.New(renderer)
+	studio, startup, shutdown := app.New(renderer, Version)
 	err = wails.Run(&options.App{
 		Title: "Folio — Precision PDF Studio",
 		Width: 1200, Height: 860, MinWidth: 640, MinHeight: 420,

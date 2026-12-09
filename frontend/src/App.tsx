@@ -16,6 +16,7 @@ import type { ColorTarget } from './components/inspector/TextFormatPanel'
 import { LeftStudioRail } from './components/layout/LeftStudioRail'
 import { StudioToolbar } from './components/layout/StudioToolbar'
 import { TopHeaderBar } from './components/layout/TopHeaderBar'
+import { UpdateToast } from './components/layout/UpdateToast'
 import type { Mode } from './components/layout/TopHeaderBar'
 import { SignatureModal } from './components/modals/SignatureModal'
 import { FontsTab, fontSubstitution, useStudioFonts } from './components/rail/FontsTab'
@@ -264,6 +265,7 @@ function Studio({ preferences, setPreferences }: {
         back={() => setMode('edit')} />}
       {busy && <div className="opening-status" role="status">{t("Working…", "Bezig…")}</div>}
       {(overlay.notice || workspace.notice) && !busy && <div className="opening-status" role="status">{overlay.notice || workspace.notice}</div>}
+      <UpdateToast />
       {workspace.error && (
         <div className="error-toast" role="alert">
           <div><strong>Folio</strong><span>{workspace.error}</span></div>
