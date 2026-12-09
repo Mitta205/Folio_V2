@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useState } from 'react'
 import { PageCard } from '../rail/PagesTab'
 import type { PageControls } from '../rail/PagesTab'
@@ -8,6 +9,7 @@ type Props = PageControls & {
 }
 
 export function OrganizePagesView({ merge, extract, ...controls }: Props) {
+  const t = useTranslation()
   const [selected, setSelected] = useState<string[]>([])
   const { document, busy, edit } = controls
   const selection = document.pageIds.filter((id) => selected.includes(id))
@@ -18,7 +20,7 @@ export function OrganizePagesView({ merge, extract, ...controls }: Props) {
   }
 
   return (
-    <main className="folio-organize" aria-label="Organize pages" aria-busy={busy}>
+    <main className="folio-organize" aria-label={t("Organize pages", "Pagina’s ordenen")} aria-busy={busy}>
       <style>{`
         .folio-organize { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr);
           container-type: inline-size; }
@@ -34,21 +36,21 @@ export function OrganizePagesView({ merge, extract, ...controls }: Props) {
         @container (min-width: 1350px) { .folio-organize-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
       `}</style>
       <header>
-        <h1>Organize Pages</h1>
-        <span>{document.pageIds.length} pages{selection.length > 0 && ` · ${selection.length} selected`}</span>
+        <h1>{t("Organize Pages", "Pagina’s ordenen")}</h1>
+        <span>{document.pageIds.length} {t("pages", "pagina’s")}{selection.length > 0 && t(` · ${selection.length} selected`, ` · ${selection.length} geselecteerd`)}</span>
         <button className="control" disabled={busy} onClick={() => setSelected(allSelected ? [] : document.pageIds)}>
-          {allSelected ? 'Clear selection' : 'Select all'}
+          {allSelected ? t('Clear selection', 'Selectie wissen') : t('Select all', 'Alles selecteren')}
         </button>
         {selection.length > 0 && !allSelected && (
-          <button className="control" disabled={busy} onClick={() => setSelected([])}>Clear selection</button>
+          <button className="control" disabled={busy} onClick={() => setSelected([])}>{t("Clear selection", "Selectie wissen")}</button>
         )}
-        <button className="control" disabled={busy} onClick={() => edit('blank')}>Insert Blank</button>
-        <button className="control" disabled={busy} onClick={merge}>Merge PDF</button>
+        <button className="control" disabled={busy} onClick={() => edit('blank')}>{t("Insert Blank", "Lege pagina invoegen")}</button>
+        <button className="control" disabled={busy} onClick={merge}>{t("Merge PDF", "PDF samenvoegen")}</button>
         {selection.length > 0 && <>
-          <button className="control" disabled={busy} onClick={() => edit('rotate-right', selection)}>Rotate 90°</button>
-          <button className="control open-button" disabled={busy} onClick={() => extract(selection)}>Extract ({selection.length})</button>
+          <button className="control" disabled={busy} onClick={() => edit('rotate-right', selection)}>{t("Rotate 90°", "90° draaien")}</button>
+          <button className="control open-button" disabled={busy} onClick={() => extract(selection)}>{t('Extract', 'Extraheren')} ({selection.length})</button>
           <button className="control folio-delete" disabled={busy || allSelected}
-            title={allSelected ? 'Keep at least one page' : undefined} onClick={() => edit('delete', selection)}>Delete</button>
+            title={allSelected ? t('Keep at least one page', 'Behoud minstens één pagina') : undefined} onClick={() => edit('delete', selection)}>{t("Delete", "Verwijderen")}</button>
         </>}
       </header>
       <div className="folio-organize-grid">

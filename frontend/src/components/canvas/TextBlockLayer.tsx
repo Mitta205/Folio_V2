@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import { domain } from '../../../wailsjs/go/models'
@@ -106,6 +107,7 @@ const angleTransform = (block: domain.TextBlock, zoom: number) => {
 
 export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool, busy, marks, picking, colorPreview,
   onSelect, onApply, onPick }: Props) {
+  const t = useTranslation()
   const layer = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const gesture = useRef<Gesture | null>(null)
@@ -210,7 +212,7 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
       const shown = block.isModified && (block.text || editing)
       return <div key={id} className="folio-text-block" style={scaleRect(block.rect, zoom)}
         data-text-key={id} data-selected={isSelected} data-match={active ? 'active' : hit ? 'yes' : undefined}
-        tabIndex={editable && !picking && !editing ? 0 : undefined} aria-label={editing ? undefined : block.text || 'Empty text block'}
+        tabIndex={editable && !picking && !editing ? 0 : undefined} aria-label={editing ? undefined : block.text || t('Empty text block', 'Leeg tekstblok')}
         role={editable && !picking && !editing ? 'button' : undefined}
         onFocus={() => { if (editable && !picking) onSelect(id) }}
         onKeyDown={event => { if (!editing && event.key === 'Enter' && editable && !busy) startEdit(item) }}
@@ -220,33 +222,31 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
           width: localWidth(block), height: localHeight(block), transform: angleTransform(block, zoom),
           '--folio-text-handle-size': `${9 / zoom}px`,
         } as CSSProperties}>
-          {editing ? <textarea ref={input} aria-label="Edit text on page" value={block.text} style={layerStyle(block)}
+          {editing ? <textarea ref={input} aria-label={t("Edit text on page", "Tekst op de pagina bewerken")} value={block.text} style={layerStyle(block)}
             onChange={event => setDraft({ ...draft!, block: reflowBlock(domain.TextBlock.createFrom({ ...block, text: event.target.value })) })}
             onBlur={finishEdit} onKeyDown={event => {
               if (event.key === 'Escape' && !picking) { event.preventDefault(); finishEdit() }
             }} /> : shown ? <div style={layerStyle(block)}>{block.text}</div> : null}
-          {isSelected && !editing && (['left', 'right', 'corner'] as const).map(handle =>
-            <button type="button" className="folio-text-handle" key={handle} data-handle={handle} aria-label={`Resize text ${handle}`}
+          {isSelected && !editing && ([['left', 'links'], ['right', 'rechts'], ['corner', 'hoek']] as const).map(([handle, nl]) =>
+            <button type="button" className="folio-text-handle" key={handle} data-handle={handle} aria-label={t(`Resize text ${handle}`, `Tekstblok vergroten of verkleinen (${nl})`)}
               onPointerDown={event => startDrag(event, item, handle)} />)}
         </div>
         {isSelected && !editing && !dragged && <div className="folio-text-actions" onPointerDown={event => event.stopPropagation()}
           data-below={block.rect.y * zoom < 35}>
-          <button className="control" disabled={busy} onClick={() => startEdit(item)}>Edit text</button>
-          {item.isOriginal && item.isModified && <button className="control" disabled={busy} onClick={() => onApply('revert', [item])}>Revert to Original</button>}
+          <button className="control" disabled={busy} onClick={() => startEdit(item)}>{t("Edit text", "Tekst bewerken")}</button>
+          {item.isOriginal && item.isModified && <button className="control" disabled={busy} onClick={() => onApply('revert', [item])}>{t("Revert to Original", "Origineel herstellen")}</button>}
           <button className="control" disabled={busy} onClick={() => {
             const copy = domain.TextBlock.createFrom({ ...item, id: newID(), isOriginal: false, originalLineRects: [],
               rect: { ...item.rect, x: item.rect.x + 12, y: item.rect.y + 12 } })
             onSelect(textKey(copy)); onApply('duplicate', [copy])
-          }}>Duplicate</button>
+          }}>{t("Duplicate", "Dupliceren")}</button>
           <button className="control" disabled={busy} onClick={() => onApply(item.isOriginal ? 'clear' : 'delete', [item])}>
-            {item.isOriginal ? 'Clear' : 'Delete'}
-          </button>
+            {item.isOriginal ? t('Clear', 'Wissen') : t('Delete', 'Verwijderen')}</button>
         </div>}
       </div>
     })}
   </div>
 }
-
 export function TextLayerStyles() {
   return <style>{`
     .folio-text-layer { position: absolute; inset: 0; touch-action: none; --color-find-match: hsl(33 90% 44%); }

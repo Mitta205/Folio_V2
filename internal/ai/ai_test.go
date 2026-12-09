@@ -254,11 +254,14 @@ func TestEC34GlyphLimitsAndOutline(t *testing.T) {
 		}
 	})
 	family := referenceFont()
-	request := domain.GlyphSynthesisRequest{Model: model, Family: family.Family, Style: domain.FontRegular, Characters: make([]string, 25)}
+	request := domain.GlyphSynthesisRequest{Model: model, Family: family.Family, Style: domain.FontRegular}
 	job := s.BeginGlyphJob(t.Context())
 	defer s.StopGlyphJob(job)
-	if _, err := s.Synthesize(job, request, family); err == nil || calls.Load() != 0 {
-		t.Fatal("oversized glyph batch reached OpenRouter")
+	for _, invalid := range [][]string{make([]string, 25), {"A", "&"}, {"A", "1"}, {"A", "é"}} {
+		request.Characters = invalid
+		if _, err := s.Synthesize(job, request, family); err == nil || calls.Load() != 0 {
+			t.Fatal("invalid glyph batch reached OpenRouter")
+		}
 	}
 	request.Characters = []string{"A", "X", "B"}
 	glyphs, err := s.Synthesize(job, request, family)

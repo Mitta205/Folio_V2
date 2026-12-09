@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useState } from 'react'
 import type { domain } from '../../../wailsjs/go/models'
 
@@ -10,15 +11,34 @@ type Props = {
   close: () => void
 }
 
-function elapsed(now: number, time: number) {
+const historyLabels: Record<string, string> = {
+  'Opened document': 'Document geopend', 'Opened draft': 'Concept geopend', 'Renamed document': 'Document hernoemd',
+  'Added text box': 'Tekstvak toegevoegd', 'Duplicated text': 'Tekst gedupliceerd', 'Edited text': 'Tekst bewerkt',
+  'Styled text': 'Tekst opgemaakt', 'Moved text': 'Tekst verplaatst', 'Resized text': 'Tekstvak vergroot of verkleind',
+  'Rotated text': 'Tekst gedraaid', 'Reverted text block': 'Origineel tekstblok hersteld', 'Cleared original text': 'Originele tekst gewist',
+  'Deleted text': 'Tekst verwijderd', 'Replaced text': 'Tekst vervangen', 'Replaced all matches': 'Alle treffers vervangen',
+  'Inserted blank page': 'Lege pagina ingevoegd', 'Rotated pages': 'Pagina’s gedraaid', 'Deleted pages': 'Pagina’s verwijderd',
+  'Duplicated page': 'Pagina gedupliceerd', 'Reordered pages': 'Pagina’s opnieuw geordend',
+  'Added annotation': 'Annotatie toegevoegd', 'Styled annotation': 'Annotatie opgemaakt', 'Moved annotation': 'Annotatie verplaatst',
+  'Resized annotation': 'Annotatie vergroot of verkleind', 'Edited note': 'Notitie bewerkt', 'Deleted annotation': 'Annotatie verwijderd',
+  'Erased annotations': 'Annotaties gewist', 'Applied AI edit': 'AI-bewerking toegepast',
+}
+
+function dutchHistoryLabel(label: string) {
+  return historyLabels[label] ?? label.replace(/^Merged (\d+) pages$/, '$1 pagina’s samengevoegd')
+    .replace(/^Applied (\d+) AI edits$/, '$1 AI-bewerkingen toegepast')
+}
+
+function elapsed(now: number, time: number, t: ReturnType<typeof useTranslation>) {
   const seconds = Math.max(0, Math.floor((now - time) / 1000))
-  if (seconds < 5) return 'Now'
-  if (seconds < 60) return `${seconds}s ago`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
-  return `${Math.floor(seconds / 3600)}h ago`
+  if (seconds < 5) return t('Now', 'Nu')
+  if (seconds < 60) return t(`${seconds}s ago`, `${seconds}s geleden`)
+  if (seconds < 3600) return t(`${Math.floor(seconds / 60)}m ago`, `${Math.floor(seconds / 60)}m geleden`)
+  return t(`${Math.floor(seconds / 3600)}h ago`, `${Math.floor(seconds / 3600)}u geleden`)
 }
 
 export function HistoryPanel({ history, busy, undo, redo, goTo, close }: Props) {
+  const t = useTranslation()
   const [expanded, setExpanded] = useState(true)
   const [now, setNow] = useState(Date.now)
   const { entries, index } = history
@@ -29,7 +49,7 @@ export function HistoryPanel({ history, busy, undo, redo, goTo, close }: Props) 
   }, [])
 
   return (
-    <aside className="folio-history" aria-label="Edit history">
+    <aside className="folio-history" aria-label={t("Edit history", "Bewerkingsgeschiedenis")}>
       <style>{`
         .folio-history { position: absolute; z-index: 1; bottom: 14px; left: 14px; width: min(268px, calc(100% - 28px));
           display: grid; gap: 7px; padding: 9px; border: 1px solid var(--color-border-hairline); border-radius: 9px;
@@ -49,24 +69,25 @@ export function HistoryPanel({ history, busy, undo, redo, goTo, close }: Props) 
         .folio-history p { margin: 0; color: var(--color-ink-secondary); }
       `}</style>
       <header>
-        <strong>History</strong><span>{index + 1}/{entries.length}</span>
-        <button className="control icon-button" title="Undo" aria-label="Undo" disabled={busy || index === 0} onClick={undo}>↶</button>
-        <button className="control icon-button" title="Redo" aria-label="Redo" disabled={busy || index === entries.length - 1} onClick={redo}>↷</button>
-        <button className="control icon-button" aria-expanded={expanded} aria-label={expanded ? 'Collapse history' : 'Expand history'}
+        <strong>{t("History", "Geschiedenis")}</strong><span>{index + 1}/{entries.length}</span>
+        <button className="control icon-button" title={t("Undo", "Ongedaan maken")} aria-label={t("Undo", "Ongedaan maken")} disabled={busy || index === 0} onClick={undo}>↶</button>
+        <button className="control icon-button" title={t("Redo", "Opnieuw")} aria-label={t("Redo", "Opnieuw")} disabled={busy || index === entries.length - 1} onClick={redo}>↷</button>
+        <button className="control icon-button" aria-expanded={expanded} aria-label={expanded
+          ? t('Collapse history', 'Geschiedenis inklappen') : t('Expand history', 'Geschiedenis uitklappen')}
           onClick={() => setExpanded(!expanded)}>{expanded ? '⌄' : '⌃'}</button>
-        <button className="control icon-button" aria-label="Close history" onClick={close}>×</button>
+        <button className="control icon-button" aria-label={t("Close history", "Geschiedenis sluiten")} onClick={close}>×</button>
       </header>
       {expanded ? <>
         <ol>
           {entries.map((entry, i) => <li key={i} data-future={i > index}>
             <button className="control" disabled={busy} aria-current={i === index ? 'step' : undefined} onClick={() => goTo(i)}>
-              <span>{i + 1}</span><span>{entry.label}{entry.detail && <small>{entry.detail}</small>}</span>
-              <time dateTime={new Date(entry.timeMs).toISOString()}>{elapsed(now, entry.timeMs)}</time>
+              <span>{i + 1}</span><span>{t(entry.label, dutchHistoryLabel(entry.label))}{entry.detail && <small>{entry.detail}</small>}</span>
+              <time dateTime={new Date(entry.timeMs).toISOString()}>{elapsed(now, entry.timeMs, t)}</time>
             </button>
           </li>)}
         </ol>
-        <footer><span>Ctrl/⌘ Z · Undo</span><button className="control" disabled={busy || index === 0} onClick={() => goTo(0)}>Origin</button></footer>
-      </> : <p>{entries[index].label} · Ctrl/⌘ Z</p>}
+        <footer><span>{t("Ctrl/⌘ Z · Undo", "Ctrl/⌘ Z · Ongedaan maken")}</span><button className="control" disabled={busy || index === 0} onClick={() => goTo(0)}>{t("Origin", "Begin")}</button></footer>
+      </> : <p>{t(entries[index].label, dutchHistoryLabel(entries[index].label))} · Ctrl/⌘ Z</p>}
     </aside>
   )
 }

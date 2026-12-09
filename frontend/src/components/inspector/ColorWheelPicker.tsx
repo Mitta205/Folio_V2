@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 
@@ -34,6 +35,7 @@ function fromHSV({ hue, saturation, brightness }: HSV) {
 }
 
 export function ColorWheelPicker({ label, value, recent, onPreview, onChange, onPick }: Props) {
+  const t = useTranslation()
   const [open, setOpen] = useState(false)
   const [live, setLive] = useState<HSV | null>(null)
   const [hexInput, setHexInput] = useState<string>()
@@ -67,10 +69,11 @@ export function ColorWheelPicker({ label, value, recent, onPreview, onChange, on
       <button className="control" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="folio-swatch" style={{ backgroundColor: color }} />{label}
       </button>
-      <button className="control" type="button" onClick={onPick} aria-label={`Eyedropper for ${label}`}>Pipette</button>
+      <button className="control" type="button" onClick={onPick}
+        aria-label={t(`Eyedropper for ${label}`, `Pipet voor ${label}`)}>{t('Eyedropper', 'Pipet')}</button>
     </div>
     {open && <div className="folio-color-body">
-      <button className="folio-hsv-wheel" type="button" aria-label="Hue and saturation color wheel"
+      <button className="folio-hsv-wheel" type="button" aria-label={t("Hue and saturation color wheel", "Kleurenwiel voor tint en verzadiging")}
         style={{ backgroundImage: `radial-gradient(circle closest-side, hsl(0 0% 100%), transparent), ${ring}` }}
         onPointerDown={event => {
           event.currentTarget.setPointerCapture(event.pointerId)
@@ -94,7 +97,7 @@ export function ColorWheelPicker({ label, value, recent, onPreview, onChange, on
           top: `${50 + 50 * active.saturation * Math.sin(angle)}%`, backgroundColor: color,
         }} />
       </button>
-      <label>Brightness
+      <label>{t("Brightness", "Helderheid")}
         <input type="range" min="0" max="1" step="0.01" value={active.brightness}
           onChange={event => preview({ ...active, brightness: event.target.valueAsNumber })}
           onPointerUp={() => { if (live) commit(live) }}
@@ -106,7 +109,7 @@ export function ColorWheelPicker({ label, value, recent, onPreview, onChange, on
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} /></label>
       <div className="folio-rgb">
         {rgb(color).map((channel, i) => <label key={i}>{'RGB'[i]}
-          <input key={channel} type="number" min="0" max="255" defaultValue={channel} aria-label={['Red', 'Green', 'Blue'][i]}
+          <input key={channel} type="number" min="0" max="255" defaultValue={channel} aria-label={[t('Red', 'Rood'), t('Green', 'Groen'), t('Blue', 'Blauw')][i]}
             onBlur={event => {
               const next = event.target.valueAsNumber
               if (!Number.isFinite(next)) { event.target.value = String(channel); return }
@@ -115,11 +118,11 @@ export function ColorWheelPicker({ label, value, recent, onPreview, onChange, on
             onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
         </label>)}
       </div>
-      <label>System picker <input ref={system} type="color" value={color}
+      <label>{t("System picker", "Kleurkiezer van het systeem")} <input ref={system} type="color" value={color}
         onInput={event => preview(toHSV(event.currentTarget.value))} readOnly /></label>
-      {recent.length > 0 && <div className="folio-color-recent" aria-label="Recent colors">
+      {recent.length > 0 && <div className="folio-color-recent" aria-label={t("Recent colors", "Recente kleuren")}>
         {recent.map(item => <button key={item} type="button" className="folio-swatch" title={item}
-          aria-label={`Use recent color ${item}`} style={{ backgroundColor: item }} onClick={() => onChange(item)} />)}
+          aria-label={t(`Use recent color ${item}`, `Recente kleur ${item} gebruiken`)} style={{ backgroundColor: item }} onClick={() => onChange(item)} />)}
       </div>}
     </div>}
   </section>

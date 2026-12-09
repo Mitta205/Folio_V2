@@ -12,6 +12,7 @@ type StudioSettings struct {
 
 type StudioPreferences struct {
 	Appearance   StudioSettings `json:"appearance"`
+	Language     string         `json:"language"`
 	DotGrid      bool           `json:"dotGrid"`
 	PaperShadows bool           `json:"paperShadows"`
 	Dimensions   bool           `json:"dimensions"`
@@ -30,6 +31,7 @@ func DefaultSettings() StudioSettings {
 func DefaultPreferences() StudioPreferences {
 	return StudioPreferences{
 		Appearance: DefaultSettings(),
+		Language:   "en",
 		DotGrid:    true, PaperShadows: true, Dimensions: true,
 		StartupZoom: "115", ZoomStep: 15, HistoryLimit: 50, AutosaveMS: 2000, ShowHistory: false, ReviewerName: "Reviewer",
 	}

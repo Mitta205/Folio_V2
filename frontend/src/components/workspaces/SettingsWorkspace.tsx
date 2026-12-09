@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { SetOpenRouterModel } from '../../../wailsjs/go/app/App'
@@ -35,6 +36,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function OpenRouterSettings() {
+  const t = useTranslation()
   const router = useOpenRouter()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -44,15 +46,16 @@ function OpenRouterSettings() {
     catch (reason) { setError(errorMessage(reason)) }
     finally { setSaving(false) }
   }
-  return <Card title="OpenRouter API Connection">
+  return <Card title={t("OpenRouter API Connection", "OpenRouter API-verbinding")}>
     <OpenRouterConnection router={router} showStatus />
-    {router.status && <AIModelPicker label="Default AI model" value={router.status.defaultModel}
+    {router.status && <AIModelPicker label={t("Default AI model", "Standaard AI-model")} value={router.status.defaultModel}
       disabled={saving} onChange={model => void chooseModel(model)} />}
     {error && <span role="alert">{error}</span>}
   </Card>
 }
 
 export function SettingsWorkspace({ settings, drafts, busy, change, reset, back }: Props) {
+  const t = useTranslation()
   const set = <K extends keyof Omit<domain.StudioPreferences, 'convertValues'>>(key: K, value: domain.StudioPreferences[K]) => {
     change(domain.StudioPreferences.createFrom({ ...settings, [key]: value }))
   }
@@ -61,7 +64,7 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
   }
 
   return (
-    <main className="folio-settings" aria-label="Studio settings" aria-busy={busy}>
+    <main className="folio-settings" aria-label={t("Studio settings", "Studio-instellingen")} aria-busy={busy}>
       <style>{`
         .folio-settings { min-height: 0; overflow: auto; scrollbar-color: var(--scroll-thumb) transparent; }
         .folio-settings-content { max-width: 768px; margin: auto; padding: 22px 18px; display: grid; gap: 16px; }
@@ -79,31 +82,33 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
           background: var(--color-surface-subtle); border: 1px solid var(--color-border-hairline); border-radius: 5px; }
       `}</style>
       <div className="folio-settings-content">
-        <header><h1>Settings</h1><button className="control" onClick={back}>Back to Editor</button></header>
+        <header><h1>{t("Settings", "Instellingen")}</h1><button className="control" onClick={back}>{t("Back to Editor", "Terug naar editor")}</button></header>
         <fieldset disabled={busy} style={{ border: 0, padding: 0, background: 'transparent', gap: 16 }}>
-          <Card title="Appearance & Look">
-            <SettingSelect label="Theme" value={settings.appearance.theme} options={themes.map(([id, name]) => [id, name])}
+          <Card title={t("Appearance & Look", "Uiterlijk")}>
+            <SettingSelect label={t('Language', 'Taal')} value={settings.language} options={[[ 'en', 'English'], ['nl', 'Nederlands']]}
+              change={value => set('language', value)} />
+            <SettingSelect label={t("Theme", "Thema")} value={settings.appearance.theme} options={themes.map(([id, en, nl]) => [id, t(en, nl)])}
               change={(value) => appearance('theme', value)} />
-            <SettingSelect label="Accent color" value={settings.appearance.accent} options={accents.map(([id, name]) => [id, name])}
+            <SettingSelect label={t("Accent color", "Accentkleur")} value={settings.appearance.accent} options={accents.map(([id, en, nl]) => [id, t(en, nl)])}
               change={(value) => appearance('accent', value)} />
-            <SettingSelect label="Interface density" value={settings.appearance.density} options={densities.map(([id, name]) => [id, name])}
+            <SettingSelect label={t("Interface density", "Interfacedichtheid")} value={settings.appearance.density} options={densities.map(([id, en, nl]) => [id, t(en, nl)])}
               change={(value) => appearance('density', value)} />
-            <SettingCheck label="Canvas Dot Grid" checked={settings.dotGrid} change={(value) => set('dotGrid', value)} />
-            <SettingCheck label="Page Paper Shadows" checked={settings.paperShadows} change={(value) => set('paperShadows', value)} />
-            <SettingCheck label="Page Dimension Captions" checked={settings.dimensions} change={(value) => set('dimensions', value)} />
+            <SettingCheck label={t("Canvas Dot Grid", "Stippenraster op het canvas")} checked={settings.dotGrid} change={(value) => set('dotGrid', value)} />
+            <SettingCheck label={t("Page Paper Shadows", "Paginaschaduw")} checked={settings.paperShadows} change={(value) => set('paperShadows', value)} />
+            <SettingCheck label={t("Page Dimension Captions", "Pagina-afmetingen tonen")} checked={settings.dimensions} change={(value) => set('dimensions', value)} />
           </Card>
-          <Card title="Editor, Zoom & History">
-            <SettingSelect label="Default Startup Zoom" value={settings.startupZoom}
-              options={[[75, '75%'], [100, '100%'], [115, '115%'], [125, '125%'], [150, '150%'], ['fit', 'Fit Page Width']]}
+          <Card title={t("Editor, Zoom & History", "Editor, zoom en geschiedenis")}>
+            <SettingSelect label={t("Default Startup Zoom", "Zoom bij opstarten")} value={settings.startupZoom}
+              options={[[75, '75%'], [100, '100%'], [115, '115%'], [125, '125%'], [150, '150%'], ['fit', t('Fit Page Width', 'Aan paginabreedte aanpassen')]]}
               change={(value) => set('startupZoom', value)} />
-            <SettingSelect label="Zoom Button Step" value={settings.zoomStep} options={[[10, '10%'], [15, '15%'], [25, '25%']]}
+            <SettingSelect label={t("Zoom Button Step", "Zoomstap")} value={settings.zoomStep} options={[[10, '10%'], [15, '15%'], [25, '25%']]}
               change={(value) => set('zoomStep', Number(value))} />
-            <SettingSelect label="Max Undo History Steps" value={settings.historyLimit} options={[[25, '25'], [50, '50'], [80, '80'], [100, '100']]}
+            <SettingSelect label={t("Max Undo History Steps", "Maximaal aantal stappen")} value={settings.historyLimit} options={[[25, '25'], [50, '50'], [80, '80'], [100, '100']]}
               change={(value) => set('historyLimit', Number(value))} />
-            <SettingSelect label="Auto-Save Interval" value={settings.autosaveMs} options={[[600, '0.6s'], [2000, '2s'], [5000, '5s']]}
+            <SettingSelect label={t("Auto-Save Interval", "Interval voor automatisch opslaan")} value={settings.autosaveMs} options={[[600, '0.6s'], [2000, '2s'], [5000, '5s']]}
               change={(value) => set('autosaveMs', Number(value))} />
-            <SettingCheck label="Show On-Screen History Panel" checked={settings.showHistory} change={(value) => set('showHistory', value)} />
-            <label>Default Reviewer Name<input className="reviewer-name" key={settings.reviewerName} maxLength={60}
+            <SettingCheck label={t("Show On-Screen History Panel", "Geschiedenispaneel tonen")} checked={settings.showHistory} change={(value) => set('showHistory', value)} />
+            <label>{t("Default Reviewer Name", "Standaardnaam beoordelaar")}<input className="reviewer-name" key={settings.reviewerName} maxLength={60}
               defaultValue={settings.reviewerName} onKeyDown={event => {
                 if (event.key === 'Enter') event.currentTarget.blur()
               }} onBlur={event => {
@@ -113,10 +118,10 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
               }} /></label>
           </Card>
           <OpenRouterSettings />
-          <Card title="Storage & Defaults">
+          <Card title={t("Storage & Defaults", "Opslag en standaardinstellingen")}>
             <div className="folio-setting-row">
-              <span>{drafts} saved {drafts === 1 ? 'draft' : 'drafts'}</span>
-              <button className="control" onClick={reset}>Reset Defaults</button>
+              <span>{drafts === 1 ? t('1 saved draft', '1 opgeslagen concept') : t(`${drafts} saved drafts`, `${drafts} opgeslagen concepten`)}</span>
+              <button className="control" onClick={reset}>{t("Reset Defaults", "Standaardinstellingen herstellen")}</button>
             </div>
           </Card>
         </fieldset>

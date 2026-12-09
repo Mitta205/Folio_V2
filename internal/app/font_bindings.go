@@ -52,7 +52,11 @@ func (a *App) OpenFontDemo() (*domain.DocumentView, error) {
 }
 
 func (a *App) ExtractFontGlyphs(preview, family string) (domain.HybridFontFamily, error) {
-	return a.pdf.ExtractDocumentGlyphs(a.lifetime, preview, family)
+	extracted, err := a.pdf.ExtractDocumentGlyphs(a.lifetime, preview, family)
+	if err != nil {
+		return extracted, err
+	}
+	return pdf.FillStandardGlyphs(extracted)
 }
 
 func (a *App) ReopenFontFamily(family string) (domain.HybridFontFamily, error) {

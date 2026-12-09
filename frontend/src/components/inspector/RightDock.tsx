@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import type { domain } from '../../../wailsjs/go/models'
@@ -13,8 +14,9 @@ type Props = Omit<ComponentProps<typeof TextFormatPanel>, 'block'> & {
 }
 
 export function RightDock({ selected, page, blockCount, busy, onClose, assistant, ...format }: Props) {
+  const t = useTranslation()
   const [tab, setTab] = useState<'Format' | 'Assistant'>('Format')
-  return <aside className="folio-format" aria-label="Format inspector">
+  return <aside className="folio-format" aria-label={t("Format inspector", "Opmaakpaneel")}>
     <style>{`
       .folio-format { min-height: 0; width: clamp(204px, 22vw, 276px); overflow: auto; color: var(--color-ink);
         background: var(--color-surface); border-inline-start: 1px solid var(--color-border-hairline); }
@@ -50,17 +52,17 @@ export function RightDock({ selected, page, blockCount, busy, onClose, assistant
       .folio-rgb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
       .folio-format-fields .folio-hex-input { font: 12px var(--font-mono); }
     `}</style>
-    <div className="folio-format-head"><div className="folio-format-buttons" role="group" aria-label="Inspector tab">
-      {(['Format', 'Assistant'] as const).map(item => <button key={item} className="control" aria-pressed={tab === item}
-        onClick={() => setTab(item)}>{item}</button>)}
+    <div className="folio-format-head"><div className="folio-format-buttons" role="group" aria-label={t("Inspector tab", "Paneeltabblad")}>
+      {([['Format', 'Opmaak'], ['Assistant', 'Assistent']] as const).map(([en, nl]) => <button key={en} className="control" aria-pressed={tab === en}
+        onClick={() => setTab(en)}>{t(en, nl)}</button>)}
     </div>
-      <button className="control icon-button" aria-label="Hide format inspector" onClick={onClose}>×</button></div>
+      <button className="control icon-button" aria-label={t("Hide format inspector", "Opmaakpaneel verbergen")} onClick={onClose}>×</button></div>
     <div hidden={tab !== 'Format'}>{selected
       ? <fieldset disabled={busy}><TextFormatPanel key={`${selected.pageId}/${selected.id}`} block={selected} {...format} /></fieldset>
       : <div className="folio-format-summary">
-        {page && <p>Page {page.index + 1} · {Math.round(page.widthPt)} × {Math.round(page.heightPt)} pt<br />
-          {blockCount} text {blockCount === 1 ? 'block' : 'blocks'}</p>}
-        <p>Select a text block to change its format.</p>
+        {page && <p>{t("Page", "Pagina")} {page.index + 1} · {Math.round(page.widthPt)} × {Math.round(page.heightPt)} pt<br />
+          {blockCount === 1 ? t('1 text block', '1 tekstblok') : t(`${blockCount} text blocks`, `${blockCount} tekstblokken`)}</p>}
+        <p>{t("Select a text block to change its format.", "Selecteer een tekstblok om de opmaak te wijzigen.")}</p>
       </div>}</div>
     <div hidden={tab !== 'Assistant'}>{assistant}</div>
   </aside>

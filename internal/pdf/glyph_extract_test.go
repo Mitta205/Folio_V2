@@ -36,7 +36,7 @@ func TestEC28MeridianBrandGlyphs(t *testing.T) {
 			seen[glyph.Character] = true
 		}
 	}
-	if len(doc.Pages) != 1 || len(seen) != 39 || len([]rune(ForgeCharacters))-len(seen) != 53 {
+	if len(doc.Pages) != 1 || len(seen) != 39 || len([]rune(ForgeCharacters))-len(seen) != 61 {
 		t.Fatalf("Meridian demo has %d pages and %d distinct vector glyphs", len(doc.Pages), len(seen))
 	}
 	for _, style := range []domain.FontStyle{domain.FontRegular, domain.FontBold, domain.FontItalic} {

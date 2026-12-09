@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { FilesTab } from '../rail/FilesTab'
@@ -16,11 +17,12 @@ type Props = {
 }
 
 export function LeftStudioRail({ files, pages, notes, fonts, openNote }: Props) {
+  const t = useTranslation()
   const [tab, setTab] = useState<'pages' | 'files' | 'notes' | 'fonts'>('pages')
   const active = pages ? tab : 'files'
 
   return (
-    <aside className="folio-rail" aria-label="Studio sidebar">
+    <aside className="folio-rail" aria-label={t("Studio sidebar", "Studio-zijbalk")}>
       <style>{`
         .folio-rail { width: min(248px, 42vw); height: 100%; min-height: 0; display: flex; flex-direction: column;
           background: var(--color-surface); border-inline-end: 1px solid var(--color-border-hairline); }
@@ -43,11 +45,11 @@ export function LeftStudioRail({ files, pages, notes, fonts, openNote }: Props) 
         .folio-draft-card { display: flex; align-items: start; gap: 4px; }
         .folio-draft-card .folio-file-card { flex: 1; }
       `}</style>
-      <nav aria-label="Sidebar views">
-        <button className="control" aria-pressed={active === 'pages'} disabled={!pages} onClick={() => setTab('pages')}>Pages</button>
-        <button className="control" aria-pressed={active === 'notes'} disabled={!pages} onClick={() => setTab('notes')}>Notes</button>
-        <button className="control" aria-pressed={active === 'fonts'} disabled={!pages} onClick={() => setTab('fonts')}>Fonts</button>
-        <button className="control" aria-pressed={active === 'files'} onClick={() => setTab('files')}>Files</button>
+      <nav aria-label={t("Sidebar views", "Zijbalkweergaven")}>
+        <button className="control" aria-pressed={active === 'pages'} disabled={!pages} onClick={() => setTab('pages')}>{t("Pages", "Pagina’s")}</button>
+        <button className="control" aria-pressed={active === 'notes'} disabled={!pages} onClick={() => setTab('notes')}>{t("Notes", "Notities")}</button>
+        <button className="control" aria-pressed={active === 'fonts'} disabled={!pages} onClick={() => setTab('fonts')}>{t("Fonts", "Lettertypen")}</button>
+        <button className="control" aria-pressed={active === 'files'} onClick={() => setTab('files')}>{t("Files", "Bestanden")}</button>
       </nav>
       {active === 'pages' && pages ? <PagesTab {...pages} />
         : active === 'notes' ? <NotesTab notes={notes} open={openNote} /> : active === 'fonts' ? fonts : <FilesTab {...files} />}

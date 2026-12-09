@@ -2,11 +2,63 @@ package pdf
 
 import (
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 
 	"Folio_V2/internal/domain"
+
+	"golang.org/x/image/font/sfnt"
 )
+
+func TestFillStandardGlyphsPreservesRecoveredOutlines(t *testing.T) {
+	recovered := glyph{Character: "!", Advance: 200, Source: "PDF", Contours: []contour{rectangle(40, 0, 120, 600)}}
+	family := domain.HybridFontFamily{Family: "Test", Styles: []domain.StyleVariant{
+		{Style: domain.FontBold, Stem: 80, Glyphs: []glyph{recovered}},
+	}}
+	filled, err := FillStandardGlyphs(family)
+	if err != nil {
+		t.Fatal(err)
+	}
+	standard := styleVariant(filled, domain.FontRegular).Glyphs
+	if len(family.Styles) != 1 || len(standard) != len([]rune(forgeStandardCharacters))-1 ||
+		!reflect.DeepEqual(styleVariant(filled, domain.FontBold).Glyphs, []glyph{recovered}) {
+		t.Fatal("standard outlines changed the input or replaced a recovered symbol")
+	}
+	for _, g := range standard {
+		if g.Source != "Standard" || g.Character == "!" || len(g.Contours) == 0 || g.Advance <= 0 {
+			t.Fatalf("invalid standard glyph %q", g.Character)
+		}
+	}
+	refilled, err := FillStandardGlyphs(filled)
+	if err != nil || !reflect.DeepEqual(refilled, filled) {
+		t.Fatalf("filling the same family again changed the outlines: %v", err)
+	}
+	asset, err := CompileHybrid(t.Context(), filled, domain.FontBoldItalic, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	font, err := sfnt.Parse(asset.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range forgeStandardCharacters {
+		if id, err := font.GlyphIndex(nil, r); err != nil || id == 0 {
+			t.Fatalf("compiled font is missing %q: %v", r, err)
+		}
+	}
+	if id, err := font.GlyphIndex(nil, 'a'); err != nil || id != 0 {
+		t.Fatalf("standard glyphs unexpectedly filled the missing letter 'a': %v", err)
+	}
+}
+
+func TestFillStandardGlyphsRequiresRecoveredOutlines(t *testing.T) {
+	family := domain.HybridFontFamily{Family: "Test"}
+	filled, err := FillStandardGlyphs(family)
+	if err != nil || !reflect.DeepEqual(filled, family) {
+		t.Fatalf("empty extraction was changed: %+v, %v", filled, err)
+	}
+}
 
 func rectangle(x1, y1, x2, y2 float64) contour {
 	return contour{{X: x1, Y: y1}, {X: x2, Y: y1}, {X: x2, Y: y2}, {X: x1, Y: y2}}

@@ -1,37 +1,47 @@
-import { useLayoutEffect, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useState } from 'react'
 import type { domain } from '../../wailsjs/go/models'
 
 type Settings = domain.StudioSettings
 
+export const LanguageContext = createContext('en')
+
+export function useTranslation() {
+  return useContext(LanguageContext) === 'nl' ? dutch : english
+}
+
+const english = (en: string, _nl: string) => en
+const dutch = (_en: string, nl: string) => nl
+
 export const themes = [
-  ['light', 'Light Studio'],
-  ['warm', 'Warm Paper'],
-  ['dark', 'Dark Slate'],
+  ['light', 'Light Studio', 'Lichte studio'],
+  ['warm', 'Warm Paper', 'Warm papier'],
+  ['dark', 'Dark Slate', 'Donker leisteen'],
 ]
 
 export const accents = [
-  ['blue', 'Studio Blue'],
-  ['emerald', 'Emerald'],
-  ['indigo', 'Indigo'],
-  ['graphite', 'Graphite'],
-  ['crimson', 'Crimson'],
-  ['amber', 'Amber'],
+  ['blue', 'Studio Blue', 'Studioblauw'],
+  ['emerald', 'Emerald', 'Smaragdgroen'],
+  ['indigo', 'Indigo', 'Indigo'],
+  ['graphite', 'Graphite', 'Grafiet'],
+  ['crimson', 'Crimson', 'Karmozijnrood'],
+  ['amber', 'Amber', 'Amber'],
 ]
 
 export const densities = [
-  ['comfortable', 'Comfortable'],
-  ['compact', 'Compact'],
+  ['comfortable', 'Comfortable', 'Ruim'],
+  ['compact', 'Compact', 'Compact'],
 ]
 
-export function useSettings() {
+export function useSettings(language: string) {
   const [settings, setSettings] = useState<Settings>({ theme: 'light', accent: 'blue', density: 'comfortable' })
 
   useLayoutEffect(() => {
     const root = document.documentElement
+    root.lang = language
     root.dataset.theme = settings.theme
     root.dataset.accent = settings.accent
     root.dataset.density = settings.density
-  }, [settings])
+  }, [settings, language])
 
   return { settings, setSettings }
 }

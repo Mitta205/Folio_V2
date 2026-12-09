@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FontAudit, FontLibrary, RemoveStudioFont, UploadStudioFont } from '../../../wailsjs/go/app/App'
 import { domain } from '../../../wailsjs/go/models'
@@ -95,6 +96,26 @@ export function useStudioFonts(preview: string | undefined, report: (reason: unk
 
 export type StudioFonts = ReturnType<typeof useStudioFonts>
 export type FontSubstitution = (entry: domain.FontAuditEntry, family: string) => void
+type Translate = ReturnType<typeof useTranslation>
+
+export function fontStyleLabel(style: string, t: Translate) {
+  switch (style) {
+    case 'Regular': return t(style, 'Normaal')
+    case 'Bold': return t(style, 'Vet')
+    case 'Italic': return t(style, 'Cursief')
+    case 'Bold Italic': return t(style, 'Vet cursief')
+    default: return style
+  }
+}
+
+export function fontStatusLabel(status: string, t: Translate) {
+  switch (status) {
+    case 'Missing': return t(status, 'Ontbreekt')
+    case 'Standard 14': return t(status, 'Standaard 14')
+    case 'Local': return t(status, 'Lokaal')
+    default: return status
+  }
+}
 
 const coreFonts = ['Helvetica', 'Times-Roman', 'Courier', 'Arial', 'Georgia', 'Consolas']
 
@@ -114,7 +135,8 @@ export function FontsTab({ studio, open, substitute }: {
   open: (family: string, installed?: boolean) => void
   substitute?: FontSubstitution
 }) {
-  return <section className="folio-files folio-font-list" aria-label="Document fonts">
+  const t = useTranslation()
+  return <section className="folio-files folio-font-list" aria-label={t("Document fonts", "Documentlettertypen")}>
     <style>{`
       .folio-font-list article { display: grid; min-width: 0; gap: 5px; padding: 8px; overflow-wrap: anywhere;
         background: var(--color-surface-subtle); border: 1px solid var(--color-border-hairline); border-radius: 6px; }
@@ -124,27 +146,30 @@ export function FontsTab({ studio, open, substitute }: {
       .folio-font-list .font-list-actions button { padding-inline: 5px; }
       .folio-font-list .font-missing { color: var(--color-danger); }
     `}</style>
-    <p>{studio.auditing ? 'Auditing document fonts…' : `${studio.entries.length} detected · ${studio.missing ? `${studio.missing} install needed` : 'All matched'}`}</p>
-    <button className="control" disabled={studio.pending} onClick={() => void studio.upload()}>Upload .TTF / .OTF Font</button>
+    <p>{studio.auditing ? t('Auditing document fonts…', 'Documentlettertypen controleren…') : <>
+      {t(`${studio.entries.length} detected`, `${studio.entries.length} gevonden`)} · {studio.missing
+        ? t(`${studio.missing} install needed`, `${studio.missing} moeten worden geïnstalleerd`) : t('All matched', 'Allemaal beschikbaar')}
+    </>}</p>
+    <button className="control" disabled={studio.pending} onClick={() => void studio.upload()}>{t("Upload .TTF / .OTF Font", ".TTF/.OTF-lettertype uploaden")}</button>
     {studio.entries.map(entry => <article key={entry.family}>
       <button className="control folio-file-card" onClick={() => open(entry.family)}
         style={{ fontFamily: JSON.stringify(entry.family) }}>{entry.family}</button>
       <small>{entry.names.join(' · ')}</small>
       <small className={entry.status === 'Missing' ? 'font-missing' : undefined}>
-        {entry.status}{entry.embedded ? ' · Embedded' : ''} · {entry.blocks} blk
+        {fontStatusLabel(entry.status, t)}{entry.embedded && t(' · Embedded', ' · Ingesloten')} · {entry.blocks} {t('blk', 'blokken')}
       </small>
       {entry.status === 'Missing' && <div className="font-list-actions">
         {entry.similar.slice(0, 2).map(family => <button key={family} className="control" disabled={!substitute || !entry.blocks}
-          onClick={() => substitute?.(entry, family)}>Use {family}</button>)}
+          onClick={() => substitute?.(entry, family)}>{t(`Use ${family}`, `${family} gebruiken`)}</button>)}
       </div>}
       <button className="control" disabled={studio.pending} onClick={() => void studio.upload(entry)}>
-        {entry.status === 'Studio' ? 'Replace TTF/OTF' : 'Bind TTF/OTF'}
+        {entry.status === 'Studio' ? t('Replace TTF/OTF', 'TTF/OTF vervangen') : t('Bind TTF/OTF', 'TTF/OTF koppelen')}
       </button>
     </article>)}
-    <h2>Installed Studio Fonts ({studio.library.length})</h2>
+    <h2>{t('Installed Studio Fonts', 'Geïnstalleerde Studio-lettertypen')} ({studio.library.length})</h2>
     {studio.library.map(({ font }) => <article key={font.id}>
-      <button className="control folio-file-card" onClick={() => open(font.family, true)}>{font.family} · {font.style}</button>
-      <button className="control" disabled={studio.pending} onClick={() => void studio.remove(font.id)}>Remove</button>
+      <button className="control folio-file-card" onClick={() => open(font.family, true)}>{font.family} · {fontStyleLabel(font.style, t)}</button>
+      <button className="control" disabled={studio.pending} onClick={() => void studio.remove(font.id)}>{t("Remove", "Verwijderen")}</button>
     </article>)}
   </section>
 }

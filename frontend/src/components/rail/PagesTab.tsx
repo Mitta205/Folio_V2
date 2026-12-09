@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
 import { RenderThumbnail } from '../../../wailsjs/go/app/App'
 import type { domain } from '../../../wailsjs/go/models'
@@ -20,6 +21,7 @@ type CardProps = PageControls & {
 const pageDragType = 'application/x-folio-page'
 
 function PageThumbnail({ preview, index }: { preview: string; index: number }) {
+  const t = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [result, setResult] = useState<{ key: string; url: string }>()
   const key = `${preview}:${index}`
@@ -47,15 +49,17 @@ function PageThumbnail({ preview, index }: { preview: string; index: number }) {
     <div className="folio-page-thumbnail" ref={ref}>
       {result?.key === key && (result.url
         ? <img src={result.url} alt="" draggable={false} />
-        : <span>Preview unavailable</span>)}
+        : <span>{t("Preview unavailable", "Voorbeeld niet beschikbaar")}</span>)}
     </div>
   )
 }
 
 export function PageCard({ document, busy, edit, show, index, current, selected, toggle }: CardProps) {
+  const t = useTranslation()
   const id = document.pageIds[index]
   const [dropTarget, setDropTarget] = useState(false)
-  const label = `Page ${index + 1}`
+  const pageNumber = index + 1
+  const label = t(`Page ${pageNumber}`, `Pagina ${pageNumber}`)
   const action = (operation: PageOperation) => edit(operation, [id])
 
   return (
@@ -86,7 +90,8 @@ export function PageCard({ document, busy, edit, show, index, current, selected,
             <input type="checkbox" checked={selected} onChange={toggle} disabled={busy} /> {label}
           </label>
         : null}
-      <button className="folio-thumbnail-button" aria-label={toggle ? `Select ${label.toLowerCase()}` : `View ${label.toLowerCase()}`}
+      <button className="folio-thumbnail-button" aria-label={toggle ? t(`Select page ${pageNumber}`, `Pagina ${pageNumber} selecteren`)
+        : t(`View page ${pageNumber}`, `Pagina ${pageNumber} bekijken`)}
         aria-pressed={toggle ? selected : undefined}
         aria-current={current ? 'page' : undefined} disabled={busy}
         onClick={toggle ?? (() => show(index))}
@@ -95,32 +100,34 @@ export function PageCard({ document, busy, edit, show, index, current, selected,
       </button>
       <div className="folio-page-actions">
         {!toggle && <span>{label}</span>}
-        {toggle && <button className="control icon-button" title="Rotate 90° counterclockwise"
-          aria-label={`Rotate ${label.toLowerCase()} counterclockwise`} disabled={busy}
+        {toggle && <button className="control icon-button" title={t("Rotate 90° counterclockwise", "90° linksom draaien")}
+          aria-label={t(`Rotate page ${pageNumber} counterclockwise`, `Pagina ${pageNumber} linksom draaien`)} disabled={busy}
           onClick={() => action('rotate-left')}>↶</button>}
-        <button className="control icon-button" title="Rotate 90° clockwise"
-          aria-label={`Rotate ${label.toLowerCase()} clockwise`} disabled={busy}
+        <button className="control icon-button" title={t("Rotate 90° clockwise", "90° rechtsom draaien")}
+          aria-label={t(`Rotate page ${pageNumber} clockwise`, `Pagina ${pageNumber} rechtsom draaien`)} disabled={busy}
           onClick={() => action('rotate-right')}>↷</button>
-        <button className="control icon-button" title="Duplicate page"
-          aria-label={`Duplicate ${label.toLowerCase()}`} disabled={busy}
+        <button className="control icon-button" title={t("Duplicate page", "Pagina dupliceren")}
+          aria-label={t(`Duplicate page ${pageNumber}`, `Pagina ${pageNumber} dupliceren`)} disabled={busy}
           onClick={() => action('duplicate')}>⧉</button>
-        <button className="control icon-button folio-delete" title={document.pageIds.length === 1 ? 'Keep at least one page' : 'Delete page'}
-          aria-label={`Delete ${label.toLowerCase()}`} disabled={busy || document.pageIds.length === 1}
+        <button className="control icon-button folio-delete" title={document.pageIds.length === 1
+          ? t('Keep at least one page', 'Behoud minstens één pagina') : t('Delete page', 'Pagina verwijderen')}
+          aria-label={t(`Delete page ${pageNumber}`, `Pagina ${pageNumber} verwijderen`)} disabled={busy || document.pageIds.length === 1}
           onClick={() => action('delete')}>×</button>
-        {toggle && <button className="control" disabled={busy} onClick={() => show(index)}>Edit page</button>}
+        {toggle && <button className="control" disabled={busy} onClick={() => show(index)}>{t("Edit page", "Pagina bewerken")}</button>}
       </div>
     </article>
   )
 }
 
 export function PagesTab({ current, ...controls }: PageControls & { current: number }) {
+  const t = useTranslation()
   return <>
     <div className="folio-rail-pages">
       {controls.document.pageIds.map((id, index) => (
         <PageCard {...controls} current={index === current} index={index} key={id} />
       ))}
     </div>
-    <footer><button className="control" disabled={controls.busy} onClick={() => controls.edit('blank')}>Add Blank Page</button></footer>
+    <footer><button className="control" disabled={controls.busy} onClick={() => controls.edit('blank')}>{t("Add Blank Page", "Lege pagina toevoegen")}</button></footer>
   </>
 }
 

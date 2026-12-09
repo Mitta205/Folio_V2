@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChoosePDF, DeleteDraft, ExtractPages, GoToHistory, ListDrafts, MergePDF, OpenDraft, OpenPDF,
-  OpenSample, PageAction, RenameDocument, SaveDraft,
+  PageAction, RenameDocument, SaveDraft,
 } from '../../wailsjs/go/app/App'
 import { domain } from '../../wailsjs/go/models'
 import type { storage } from '../../wailsjs/go/models'
 import { errorMessage, watchFileDrops } from '../services/bridge'
+import { useTranslation } from './useSettings'
 
 export type PageOperation = 'blank' | 'delete' | 'duplicate' | 'reorder' | 'rotate-left' | 'rotate-right'
 export type RunDocument = (
@@ -13,6 +14,7 @@ export type RunDocument = (
 ) => Promise<void>
 
 export function useDocument(autosaveMS: number) {
+  const t = useTranslation()
   const [document, setDocument] = useState<domain.DocumentView | null>(null)
   const [drafts, setDrafts] = useState<storage.DraftInfo[]>([])
   const [busy, setBusy] = useState(false)
@@ -90,7 +92,7 @@ export function useDocument(autosaveMS: number) {
   useEffect(() => {
     const stop = watchFileDrops((paths) => {
       setDragging(false)
-      if (paths.length > 1) setError('Drop one PDF at a time.')
+      if (paths.length > 1) setError(t('Drop one PDF at a time.', 'Sleep één PDF tegelijk hierheen.'))
       else if (paths.length === 1) void run(() => OpenPDF(paths[0]), true)
     })
     const enter = (event: DragEvent) => {
@@ -114,7 +116,7 @@ export function useDocument(autosaveMS: number) {
       window.removeEventListener('dragleave', leave)
       window.removeEventListener('drop', drop)
     }
-  }, [run])
+  }, [run, t])
 
   const open = () => void run(async () => {
     const path = await ChoosePDF()
@@ -130,7 +132,7 @@ export function useDocument(autosaveMS: number) {
     }
   }
   const extract = (ids: string[]) => active(async (id) => {
-    if (await ExtractPages(id, ids)) setNotice('Selected pages saved.')
+    if (await ExtractPages(id, ids)) setNotice(t('Selected pages saved.', 'Geselecteerde pagina’s opgeslagen.'))
     return null
   })
 
@@ -139,7 +141,6 @@ export function useDocument(autosaveMS: number) {
     undo: () => goTo((document?.history.index ?? 0) - 1),
     redo: () => goTo((document?.history.index ?? 0) + 1),
     openDraft: (id: string) => void run(() => OpenDraft(id), true),
-    openSample: (id: string) => void run(() => OpenSample(id), true),
     deleteDraft: (id: string) => void run(async () => {
       await DeleteDraft(id)
       await refreshDrafts()
@@ -150,8 +151,8 @@ export function useDocument(autosaveMS: number) {
     rename: (title: string) => active((id) => RenameDocument(id, title)),
     dismissError: () => setError(''),
     saveStatus: document?.dirty
-      ? failedSave === document.id ? 'Save failed' : 'Saving…'
-      : drafts.some((draft) => draft.id === document?.id) ? 'Saved' : undefined,
+      ? failedSave === document.id ? t('Save failed', 'Opslaan mislukt') : t('Saving…', 'Opslaan…')
+      : drafts.some((draft) => draft.id === document?.id) ? t('Saved', 'Opgeslagen') : undefined,
     retrySave: document && failedSave === document.id ? () => {
       setFailedSave('')
       void autosave(document)

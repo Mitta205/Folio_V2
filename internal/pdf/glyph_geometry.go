@@ -6,6 +6,8 @@ import (
 	"slices"
 
 	"Folio_V2/internal/domain"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/sfnt"
 )
 
 type point = domain.GlyphPoint
@@ -206,6 +208,51 @@ func boldDelta(f domain.HybridFontFamily) float64 {
 		return min(34, max(14, bold-regular))
 	}
 	return min(30, max(18, .28*regular))
+}
+
+// FillStandardGlyphs adds local digits, symbols and accented letters without replacing recovered outlines.
+func FillStandardGlyphs(f domain.HybridFontFamily) (domain.HybridFontFamily, error) {
+	known := make(map[string]bool)
+	for _, variant := range f.Styles {
+		for _, g := range variant.Glyphs {
+			known[g.Character] = true
+		}
+	}
+	if len(known) == 0 {
+		return f, nil
+	}
+	parsed, err := sfnt.Parse(goregular.TTF)
+	if err != nil {
+		return f, fmt.Errorf("parse standard glyph font: %w", err)
+	}
+	var buffer sfnt.Buffer
+	regular := styleVariant(f, domain.FontRegular)
+	regular.Glyphs = slices.Clone(regular.Glyphs)
+	for _, r := range forgeStandardCharacters {
+		if known[string(r)] {
+			continue
+		}
+		index, err := parsed.GlyphIndex(&buffer, r)
+		if err != nil {
+			return f, fmt.Errorf("look up standard glyph %q: %w", r, err)
+		}
+		if index == 0 {
+			return f, fmt.Errorf("standard glyph %q is unavailable", r)
+		}
+		g, err := sfntGlyph(parsed, &buffer, r, index)
+		if err != nil {
+			return f, fmt.Errorf("read standard glyph %q: %w", r, err)
+		}
+		g.Source = "Standard"
+		regular.Glyphs = append(regular.Glyphs, g)
+	}
+	f.Styles = slices.Clone(f.Styles)
+	if i := slices.IndexFunc(f.Styles, func(v domain.StyleVariant) bool { return v.Style == domain.FontRegular }); i >= 0 {
+		f.Styles[i] = regular
+	} else {
+		f.Styles = append(f.Styles, regular)
+	}
+	return f, nil
 }
 
 // DeriveRegular preserves existing Regular outlines and fills in missing characters.

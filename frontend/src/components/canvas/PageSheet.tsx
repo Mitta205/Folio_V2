@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { domain } from '../../../wailsjs/go/models'
@@ -29,6 +30,7 @@ async function preparePreview(url: string) {
 const dimension = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
 export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: Props) {
+  const t = useTranslation()
   const figure = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const token = useRef(0)
@@ -102,18 +104,18 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
   return (
     <figure className="page-sheet" ref={figure}>
       <div className="page-paper" style={{ width: page.widthPt * zoom, height: page.heightPt * zoom }}>
-        <canvas ref={canvas} role="img" aria-label={`PDF page ${pageNumber}`} />
+        <canvas ref={canvas} role="img" aria-label={t(`PDF page ${pageNumber}`, `PDF-pagina ${pageNumber}`)} />
         {children}
-        {near && !ready && !error && <span className="page-placeholder">Rendering page {pageNumber}…</span>}
+        {near && !ready && !error && <span className="page-placeholder">{t("Rendering page", "Pagina laden")} {pageNumber}…</span>}
         {error && (
           <div className={`preview-error ${ready ? 'preview-error-inline' : ''}`} role="alert">
             <span>{error}</span>
-            <button className="control" onClick={() => setRetry(retry + 1)}>Retry preview</button>
+            <button className="control" onClick={() => setRetry(retry + 1)}>{t("Retry preview", "Voorbeeld opnieuw laden")}</button>
           </div>
         )}
       </div>
       <figcaption className="page-caption">
-        Page {pageNumber} · {dimension.format(page.widthPt)} × {dimension.format(page.heightPt)} pt
+        {t("Page", "Pagina")} {pageNumber} · {dimension.format(page.widthPt)} × {dimension.format(page.heightPt)} pt
       </figcaption>
     </figure>
   )

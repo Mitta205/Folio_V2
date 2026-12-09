@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"Folio_V2/internal/domain"
@@ -139,7 +138,7 @@ func (s *Service) requestGlyphs(ctx context.Context, model string, prompt glyphP
 	body := completionRequest{Model: model, Messages: []message{{"system", system}, {"user", string(input)}},
 		MaxTokens: 12000, Stream: true}
 	name := strings.ToLower(model)
-	if strings.HasPrefix(name, "deepseek/deepseek-v4") || strings.HasPrefix(name, "deepseek/deepseek-r1") {
+	if name == "anthropic/claude-sonnet-5.5" || strings.HasPrefix(name, "deepseek/deepseek-v4") || strings.HasPrefix(name, "deepseek/deepseek-r1") {
 		body.Reasoning = &completionReasoning{Effort: "low", Exclude: true}
 	}
 	answer, err := s.complete(ctx, body)
@@ -227,9 +226,10 @@ func validateGlyphRequest(request domain.GlyphSynthesisRequest) error {
 	}
 	seen := make(map[string]bool)
 	for _, character := range request.Characters {
-		r, _ := utf8.DecodeRuneInString(character)
-		if !utf8.ValidString(character) || utf8.RuneCountInString(character) != 1 || !unicode.IsGraphic(r) || unicode.IsSpace(r) || seen[character] {
-			return errors.New("each glyph must be a distinct printable character")
+		r, size := utf8.DecodeRuneInString(character)
+		letter := ('A' <= r && r <= 'Z') || ('a' <= r && r <= 'z')
+		if size != len(character) || !letter || seen[character] {
+			return errors.New("each glyph must be a distinct letter from A–Z or a–z")
 		}
 		seen[character] = true
 	}
@@ -240,7 +240,7 @@ func glyphReference(family domain.HybridFontFamily, style domain.FontStyle) doma
 	var best domain.StyleVariant
 	bestRank := 0
 	for _, variant := range family.Styles {
-		if !slices.ContainsFunc(variant.Glyphs, func(g domain.RetrievedGlyph) bool { return g.Source != "AI" }) {
+		if !slices.ContainsFunc(variant.Glyphs, func(g domain.RetrievedGlyph) bool { return g.Source != "AI" && g.Source != "Standard" }) {
 			continue
 		}
 		rank := 1
@@ -268,7 +268,7 @@ func measureReference(reference domain.StyleVariant) (glyphMetrics, []domain.Ret
 	var caps, lower []float64
 	var examples []domain.RetrievedGlyph
 	for _, glyph := range reference.Glyphs[:min(len(reference.Glyphs), 256)] {
-		if glyph.Source == "AI" || len(glyph.Contours) == 0 || len(glyph.Contours) > 24 ||
+		if glyph.Source == "AI" || glyph.Source == "Standard" || len(glyph.Contours) == 0 || len(glyph.Contours) > 24 ||
 			!finite(glyph.Advance) || glyph.Advance <= 0 || glyph.Advance > 3000 {
 			continue
 		}

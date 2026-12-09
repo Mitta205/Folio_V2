@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { domain } from '../../../wailsjs/go/models'
 
@@ -30,6 +31,7 @@ function findMatches(pages: Props['pages'], term: string, matchCase: boolean): M
 }
 
 export function FindReplaceBar({ focusRequest, pages, complete, failed, busy, onClose, onMarks, onNavigate, onReplace }: Props) {
+  const t = useTranslation()
   const search = useRef<HTMLInputElement>(null)
   const [term, setTerm] = useState('')
   const [replacement, setReplacement] = useState('')
@@ -78,7 +80,7 @@ export function FindReplaceBar({ focusRequest, pages, complete, failed, busy, on
     onReplace(all ? 'replace-all' : 'replace', blocks)
   }
 
-  return <section className="folio-find" aria-label="Find and Replace">
+  return <section className="folio-find" aria-label={t("Find and Replace", "Zoeken en vervangen")}>
     <style>{`
       .folio-find { position: absolute; z-index: 3; inset: 12px 16px auto auto; width: min(336px, calc(100% - 32px));
         display: grid; gap: 7px; padding: 10px; background: var(--color-surface); border: 1px solid var(--color-border-hairline);
@@ -89,24 +91,25 @@ export function FindReplaceBar({ focusRequest, pages, complete, failed, busy, on
       .folio-find output { flex: 1; color: var(--color-ink-secondary); }
     `}</style>
     <div>
-      <input ref={search} value={term} aria-label="Find text" placeholder="Find text" onChange={event => {
+      <input ref={search} value={term} aria-label={t("Find text", "Tekst zoeken")} placeholder={t("Find text", "Tekst zoeken")} onChange={event => {
         setTerm(event.target.value); setCursor(0)
       }} onKeyDown={event => {
         if (event.key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1) }
       }} />
-      <button className="control" aria-label="Match case" aria-pressed={matchCase}
+      <button className="control" aria-label={t("Match case", "Hoofdlettergevoelig")} aria-pressed={matchCase}
         onClick={() => { setMatchCase(!matchCase); setCursor(0) }}>Aa</button>
-      <button className="control icon-button" aria-label="Previous match" disabled={!active} onClick={() => step(-1)}>↑</button>
-      <button className="control icon-button" aria-label="Next match" disabled={!active} onClick={() => step(1)}>↓</button>
+      <button className="control icon-button" aria-label={t("Previous match", "Vorige treffer")} disabled={!active} onClick={() => step(-1)}>↑</button>
+      <button className="control icon-button" aria-label={t("Next match", "Volgende treffer")} disabled={!active} onClick={() => step(1)}>↓</button>
     </div>
     <div>
-      <input value={replacement} aria-label="Replace with" placeholder="Replace with" onChange={event => setReplacement(event.target.value)} />
-      <button className="control" disabled={!active || busy} onClick={() => replace(false)}>Replace</button>
-      <button className="control" disabled={!active || busy || !complete} onClick={() => replace(true)}>All</button>
+      <input value={replacement} aria-label={t("Replace with", "Vervangen door")} placeholder={t("Replace with", "Vervangen door")} onChange={event => setReplacement(event.target.value)} />
+      <button className="control" disabled={!active || busy} onClick={() => replace(false)}>{t("Replace", "Vervangen")}</button>
+      <button className="control" disabled={!active || busy || !complete} onClick={() => replace(true)}>{t("All", "Alles")}</button>
     </div>
     <div><output aria-live="polite">
-      {term && failed ? 'Some pages could not be read' : term && !complete ? 'Reading document text…'
-        : active ? `${index + 1} of ${matches.length}` : '0 matches'}
-    </output><button className="control icon-button" aria-label="Close Find and Replace" onClick={onClose}>×</button></div>
+      {term && failed ? t('Some pages could not be read', 'Sommige pagina’s konden niet worden gelezen')
+        : term && !complete ? t('Reading document text…', 'Documenttekst lezen…')
+          : active ? t(`${index + 1} of ${matches.length}`, `${index + 1} van ${matches.length}`) : t('0 matches', '0 treffers')}
+    </output><button className="control icon-button" aria-label={t("Close Find and Replace", "Zoeken en vervangen sluiten")} onClick={onClose}>×</button></div>
   </section>
 }

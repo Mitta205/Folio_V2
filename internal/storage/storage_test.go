@@ -192,12 +192,18 @@ func TestEC26BadDraftAndSettingsDoNotEraseGoodData(t *testing.T) {
 		t.Fatalf("wrong first-run defaults: %+v, %v", settings, err)
 	}
 	settings.Appearance.Theme = "dark"
+	settings.Language = "nl"
 	settings.DotGrid = false
 	settings.AutosaveMS = 600
 	if err := store.SaveSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	bad := settings
+	bad.Language = "unsupported"
+	if err := store.SaveSettings(bad); err == nil {
+		t.Fatal("unsupported interface language was accepted")
+	}
+	bad = settings
 	bad.AutosaveMS = 10
 	if err := store.SaveSettings(bad); err == nil {
 		t.Fatal("invalid settings were accepted")
@@ -225,5 +231,20 @@ func TestEC26BadDraftAndSettingsDoNotEraseGoodData(t *testing.T) {
 	}
 	if got, err := store.ListDrafts(); err != nil || len(got) != 1 || got[0].ID != "GOOD" {
 		t.Fatalf("corrupt draft hid healthy drafts: %+v, %v", got, err)
+	}
+}
+
+func TestSettingsLoadEnglishForOlderPreferences(t *testing.T) {
+	store := New(t.TempDir())
+	path, err := store.path("settings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFile(path, []byte(`{"appearance":{"theme":"warm"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := store.LoadSettings()
+	if err != nil || settings.Language != "en" || settings.Appearance.Theme != "warm" {
+		t.Fatalf("older preferences did not retain their values and default to English: %+v, %v", settings, err)
 	}
 }

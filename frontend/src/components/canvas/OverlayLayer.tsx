@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { domain } from '../../../wailsjs/go/models'
@@ -142,6 +143,7 @@ function paintGroups(items: domain.Overlay[]) {
 }
 
 export function OverlayLayer(props: Props) {
+  const t = useTranslation()
   const { tool, page, zoom, overlays, noteNumbers, selected, busy, placement, radius, select, apply } = props
   const gesture = useRef<Gesture | undefined>(undefined)
   const [live, setLive] = useState<domain.Overlay>()
@@ -234,8 +236,8 @@ export function OverlayLayer(props: Props) {
       left: Math.max(4, Math.min((item.rect.x + 14) * zoom, page.widthPt * zoom - 232)),
       top: Math.max(4, Math.min(item.rect.y * zoom, page.heightPt * zoom - 188)),
     }}>
-      <header><strong>Note #{noteNumbers.get(item.id)}</strong>
-        <button className="control icon-button" aria-label="Close note" onClick={() => select('')}>×</button></header>
+      <header><strong>{t("Note #", "Notitie #")}{noteNumbers.get(item.id)}</strong>
+        <button className="control icon-button" aria-label={t("Close note", "Notitie sluiten")} onClick={() => select('')}>×</button></header>
       <fieldset disabled={busy}><NoteFields key={item.id} note={item} change={o => apply('note', [o])}
         remove={() => { apply('delete', [], [item.id]); select('') }} /></fieldset>
     </div>}

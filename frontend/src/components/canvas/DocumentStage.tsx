@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { domain } from '../../../wailsjs/go/models'
@@ -26,6 +27,7 @@ function visiblePage(pages: HTMLCollection, center: number) {
 }
 
 export function DocumentStage({ doc, viewport, zoom, busy, onPageChange, pan, renderText }: Props) {
+  const t = useTranslation()
   const pages = useRef<HTMLDivElement>(null)
   const dpr = useDeviceScale()
   const documentId = doc?.id
@@ -54,7 +56,7 @@ export function DocumentStage({ doc, viewport, zoom, busy, onPageChange, pan, re
   }, [documentId, viewport, onPageChange])
 
   return (
-    <main className="document-stage" ref={viewport} tabIndex={0} aria-label="PDF viewer" aria-busy={busy}
+    <main className="document-stage" ref={viewport} tabIndex={0} aria-label={t("PDF viewer", "PDF-weergave")} aria-busy={busy}
       style={pan ? { cursor: 'grab', touchAction: 'none' } : undefined}
       onPointerDown={event => {
         if (!pan || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return
@@ -76,7 +78,7 @@ export function DocumentStage({ doc, viewport, zoom, busy, onPageChange, pan, re
           ))}
         </div>
       ) : (
-        <div className="empty-stage" role="status">{busy ? 'Opening PDF…' : 'Open a PDF or choose a sample.'}</div>
+        <div className="empty-stage" role="status">{busy ? t('Opening PDF…', 'PDF openen…') : t('Open a PDF to get started.', 'Open een PDF om te beginnen.')}</div>
       )}
     </main>
   )

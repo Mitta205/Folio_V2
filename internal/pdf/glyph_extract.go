@@ -20,7 +20,8 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
-const ForgeCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?\"'.,:;-+*/=()[]<>@#$%&€éèàçü"
+const forgeStandardCharacters = "0123456789!?\"'.,:;-+*/=()[]<>@#$%&€\\^`_{}|~éèàçü"
+const ForgeCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" + forgeStandardCharacters
 
 // ExtractGlyphs reads outline programs and Type 3 CharProcs from all matching faces.
 func ExtractGlyphs(ctx context.Context, data []byte, family string) (domain.HybridFontFamily, error) {

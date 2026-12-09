@@ -50,6 +50,8 @@ func (s *Store) SaveSettings(settings domain.StudioPreferences) error {
 func validateSettings(settings domain.StudioPreferences) error {
 	appearance := settings.Appearance
 	switch {
+	case settings.Language != "en" && settings.Language != "nl":
+		return fmt.Errorf("unknown interface language %q", settings.Language)
 	case !slices.Contains([]domain.Theme{"light", "warm", "dark"}, appearance.Theme):
 		return fmt.Errorf("unknown theme %q", appearance.Theme)
 	case !slices.Contains([]domain.Accent{"blue", "emerald", "indigo", "graphite", "crimson", "amber"}, appearance.Accent):

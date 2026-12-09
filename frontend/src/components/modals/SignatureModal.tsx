@@ -1,15 +1,16 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { DeleteSignature, SaveSignature } from '../../../wailsjs/go/app/App'
 import type { domain } from '../../../wailsjs/go/models'
 import { errorMessage } from '../../services/bridge'
 
-const inkColors = [['Ink Black', '#0F172A'], ['Formal Navy', '#1E3A8A'], ['Cobalt Blue', '#1D4ED8']] as const
-const weights = [['Fine', 3], ['Medium', 5], ['Bold', 8]] as const
+const inkColors = [['Ink Black', '#0F172A', 'Inktzwart'], ['Formal Navy', '#1E3A8A', 'Marineblauw'], ['Cobalt Blue', '#1D4ED8', 'Kobaltblauw']] as const
+const weights = [['Fine', 3, 'Dun'], ['Medium', 5, 'Gemiddeld'], ['Bold', 8, 'Dik']] as const
 const typefaces = [
-  ['Fluid Script', '"Caveat", "Segoe Script", cursive', 'normal'],
-  ['Editorial Italic', '"Playfair Display", Georgia, serif', 'italic'],
-  ['Modern Sans', '"DM Sans", "Segoe UI", sans-serif', 'normal'],
+  ['Fluid Script', '"Caveat", "Segoe Script", cursive', 'normal', 'Vloeiend handschrift'],
+  ['Editorial Italic', '"Playfair Display", Georgia, serif', 'italic', 'Cursief met schreef'],
+  ['Modern Sans', '"DM Sans", "Segoe UI", sans-serif', 'normal', 'Modern schreefloos'],
 ] as const
 const imageTypes = 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp'
 
@@ -89,6 +90,8 @@ function uploadPNG(image: HTMLImageElement) {
 export function SignatureModal({ close, place, saved, removed }: {
   close: () => void; place: (signature: domain.Signature) => void; saved: domain.Signature[]; removed: (id: string) => void
 }) {
+  const t = useTranslation()
+  const fileInput = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const pad = useRef<HTMLCanvasElement>(null)
   const drawing = useRef<{ x: number; y: number } | null>(null)
@@ -195,55 +198,57 @@ export function SignatureModal({ close, place, saved, removed }: {
         background: color-mix(in srgb, var(--color-surface) 12%, var(--color-on-accent)); border-radius: 3px; }
       .folio-signature .folio-signature-primary { color: var(--color-on-accent); background: var(--color-accent); }
     `}</style>
-    <header><h2 id="signature-title">Signature Studio</h2>
-      <button className="control icon-button" aria-label="Close Signature Studio" disabled={busy} onClick={close}>×</button></header>
+    <header><h2 id="signature-title">{t("Signature Studio", "Handtekeningenstudio")}</h2>
+      <button className="control icon-button" aria-label={t("Close Signature Studio", "Handtekeningenstudio sluiten")} disabled={busy} onClick={close}>×</button></header>
     <fieldset disabled={busy}>
-      <nav aria-label="Signature methods">
-        {(['Draw', 'Type', 'Upload'] as const).map(method => <button key={method} className="control"
-          aria-pressed={tab === method} onClick={() => setTab(method)}>{method}</button>)}
+      <nav aria-label={t("Signature methods", "Handtekeningmethoden")}>
+        {([['Draw', 'Tekenen'], ['Type', 'Typen'], ['Upload', 'Uploaden']] as const).map(([en, nl]) => <button key={en} className="control"
+          aria-pressed={tab === en} onClick={() => setTab(en)}>{t(en, nl)}</button>)}
       </nav>
-      {tab !== 'Upload' && <div className="folio-signature-options" role="group" aria-label="Ink color">
-        {inkColors.map(([label, color]) => <button key={color} className="control" aria-pressed={ink === color} onClick={() => setInk(color)}>
-          <span aria-hidden="true" style={{ color }}>●</span> {label}</button>)}
+      {tab !== 'Upload' && <div className="folio-signature-options" role="group" aria-label={t("Ink color", "Inktkleur")}>
+        {inkColors.map(([en, color, nl]) => <button key={color} className="control" aria-pressed={ink === color} onClick={() => setInk(color)}>
+          <span aria-hidden="true" style={{ color }}>●</span> {t(en, nl)}</button>)}
       </div>}
-      {tab === 'Draw' && <div className="folio-signature-options" role="group" aria-label="Pen thickness">
-        {weights.map(([label, size]) => <button key={size} className="control" aria-pressed={weight === size} onClick={() => setWeight(size)}>{label}</button>)}
+      {tab === 'Draw' && <div className="folio-signature-options" role="group" aria-label={t("Pen thickness", "Pendikte")}>
+        {weights.map(([en, size, nl]) => <button key={size} className="control" aria-pressed={weight === size} onClick={() => setWeight(size)}>{t(en, nl)}</button>)}
         <button className="control" disabled={!hasInk} onClick={() => {
           const canvas = pad.current
           if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
           setHasInk(false)
-        }}>Clear pad</button>
+        }}>{t("Clear pad", "Tekenveld wissen")}</button>
       </div>}
-      <canvas ref={pad} width={960} height={300} hidden={tab !== 'Draw'} aria-label="Signature drawing pad"
+      <canvas ref={pad} width={960} height={300} hidden={tab !== 'Draw'} aria-label={t("Signature drawing pad", "Tekenveld voor handtekening")}
         onPointerDown={event => draw(event, true)} onPointerMove={event => draw(event, false)}
         onLostPointerCapture={() => { drawing.current = null }} />
       {tab === 'Type' && <>
-        <input aria-label="Signature name" placeholder="Type your name" maxLength={70} value={name} onChange={event => setName(event.target.value)} />
-        <select aria-label="Signature typeface" value={face} onChange={event => setFace(Number(event.target.value))}>
-          {typefaces.map(([label], index) => <option value={index} key={label}>{label}</option>)}
+        <input aria-label={t("Signature name", "Naam voor de handtekening")} placeholder={t("Type your name", "Typ je naam")} maxLength={70} value={name} onChange={event => setName(event.target.value)} />
+        <select aria-label={t("Signature typeface", "Lettertype voor handtekening")} value={face} onChange={event => setFace(Number(event.target.value))}>
+          {typefaces.map(([en, , , nl], index) => <option value={index} key={en}>{t(en, nl)}</option>)}
         </select>
         <div className="folio-signature-preview" style={{ font: `${typefaces[face][2]} 36px ${typefaces[face][1]}`, color: ink }}>{name}</div>
       </>}
       {tab === 'Upload' && <>
-        <input aria-label="Upload signature image" type="file" accept={imageTypes} onChange={event => {
+        <button className="control" type="button" onClick={() => fileInput.current?.click()}>{t('Choose Signature Image', 'Kies een handtekeningafbeelding')}</button>
+        <input ref={fileInput} hidden type="file" accept={imageTypes} onChange={event => {
           const file = event.target.files?.[0]
           if (file) void load(file)
           event.target.value = ''
         }} />
-        {upload && <img className="folio-signature-preview" alt="Uploaded signature" src={upload.url} />}
+        {upload && <img className="folio-signature-preview" alt={t('Uploaded signature', 'Geüploade handtekening')} src={upload.url} />}
       </>}
-      {saved.length > 0 && <><h3>Saved Signatures</h3><div className="folio-signature-list">
+      {saved.length > 0 && <><h3>{t("Saved Signatures", "Opgeslagen handtekeningen")}</h3><div className="folio-signature-list">
         {saved.map((signature, index) => <div key={signature.id}>
-          <button className="control" title="Place saved signature" onClick={() => place(signature)}>
-            <img src={signature.image} alt={`Place saved signature ${index + 1}`} /></button>
-          <button className="control" aria-label={`Delete saved signature ${index + 1}`} onClick={() => void remove(signature.id)}>Delete</button>
+          <button className="control" title={t("Place saved signature", "Opgeslagen handtekening plaatsen")} onClick={() => place(signature)}>
+            <img src={signature.image} alt={t(`Place saved signature ${index + 1}`, `Opgeslagen handtekening ${index + 1} plaatsen`)} /></button>
+          <button className="control" aria-label={t(`Delete saved signature ${index + 1}`, `Opgeslagen handtekening ${index + 1} verwijderen`)}
+            onClick={() => void remove(signature.id)}>{t("Delete", "Verwijderen")}</button>
         </div>)}
       </div></>}
       {error && <span role="alert" style={{ color: 'var(--color-danger)' }}>{error}</span>}
     </fieldset>
-    <footer><button className="control" disabled={busy} onClick={close}>Cancel</button>
+    <footer><button className="control" disabled={busy} onClick={close}>{t("Cancel", "Annuleren")}</button>
       <button className="control folio-signature-primary" disabled={busy || (tab === 'Draw' ? !hasInk : tab === 'Type' ? !name.trim() : !upload)}
-        onClick={() => void save()}>{busy ? 'Working…' : 'Save & Place Signature'}</button>
+        onClick={() => void save()}>{busy ? t('Working…', 'Bezig…') : t('Save & Place Signature', 'Handtekening opslaan en plaatsen')}</button>
     </footer>
   </dialog>
 }

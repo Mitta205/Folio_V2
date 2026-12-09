@@ -757,6 +757,7 @@ export namespace domain {
 	}
 	export class StudioPreferences {
 	    appearance: StudioSettings;
+	    language: string;
 	    dotGrid: boolean;
 	    paperShadows: boolean;
 	    dimensions: boolean;
@@ -774,6 +775,7 @@ export namespace domain {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.appearance = this.convertValues(source["appearance"], StudioSettings);
+	        this.language = source["language"];
 	        this.dotGrid = source["dotGrid"];
 	        this.paperShadows = source["paperShadows"];
 	        this.dimensions = source["dimensions"];

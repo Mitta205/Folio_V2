@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useState } from 'react'
 import { domain } from '../../../wailsjs/go/models'
 import { ColorWheelPicker } from './ColorWheelPicker'
@@ -16,9 +17,9 @@ type Props = {
   onPick: (target: ColorTarget) => void
 }
 
-const styleButtons = [['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'],
-  ['underline', 'U', 'Underline'], ['strike', 'S', 'Strikethrough']] as const
-const alignments = ['left', 'center', 'right', 'justify']
+const styleButtons = [['bold', 'B', 'V', 'Bold', 'Vet'], ['italic', 'I', 'C', 'Italic', 'Cursief'],
+  ['underline', 'U', 'O', 'Underline', 'Onderstrepen'], ['strike', 'S', 'D', 'Strikethrough', 'Doorhalen']] as const
+const alignments = [['left', 'Left', 'Links'], ['center', 'Center', 'Centreren'], ['right', 'Right', 'Rechts'], ['justify', 'Justify', 'Uitvullen']]
 const limit = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 export function withTextColor(block: domain.TextBlock, target: ColorTarget, color: string) {
@@ -28,6 +29,7 @@ export function withTextColor(block: domain.TextBlock, target: ColorTarget, colo
 }
 
 export function TextFormatPanel({ block, originalFonts, installedFonts, recommendedFonts, recent, onPreview, onChange, onColor, onPick }: Props) {
+  const t = useTranslation()
   const { style, rect } = block
   const updateStyle = (fields: Partial<domain.TextStyle>) => domain.TextBlock.createFrom({
     ...block, style: { ...style, ...fields }, isModified: true,
@@ -48,24 +50,24 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
   const recommended = recommendedFonts.filter(name => ![...originals, ...installedFonts, ...standard].includes(name))
 
   return <div className="folio-format-fields">
-    <label>Font
+    <label>{t("Font", "Lettertype")}
       <select value={style.font} onChange={event => {
         const name = event.target.value
         if (recommended.includes(name)) prepareFontChoice(name)
         onChange(updateStyle({ font: name }))
       }}>
-        {originals.length > 0 && <optgroup label="Document Original">{originals.map(font)}</optgroup>}
-        {recommended.length > 0 && <optgroup label="Recommended Similar">{recommended.map(font)}</optgroup>}
-        {installedFonts.length > 0 && <optgroup label="Installed Studio / Hybrid Fonts">{installedFonts.map(font)}</optgroup>}
-        <optgroup label="Standard PDF Fonts">
+        {originals.length > 0 && <optgroup label={t("Document Original", "Originele documentlettertypen")}>{originals.map(font)}</optgroup>}
+        {recommended.length > 0 && <optgroup label={t("Recommended Similar", "Aanbevolen vergelijkbare lettertypen")}>{recommended.map(font)}</optgroup>}
+        {installedFonts.length > 0 && <optgroup label={t("Installed Studio / Hybrid Fonts", "Geïnstalleerde Studio- en hybride lettertypen")}>{installedFonts.map(font)}</optgroup>}
+        <optgroup label={t("Standard PDF Fonts", "Standaard PDF-lettertypen")}>
           {standard.filter(name => ![...originals, ...installedFonts].includes(name)).map(font)}
         </optgroup>
         {![...originals, ...installedFonts, ...recommended, ...standard].includes(style.font) && font(style.font)}
       </select>
     </label>
     <div className="folio-format-size">
-      <label htmlFor="folio-text-size">Size (pt)</label>
-      <button className="control icon-button" aria-label="Decrease font size" onClick={() => setSize(style.fontSize - 1)}>−</button>
+      <label htmlFor="folio-text-size">{t("Size (pt)", "Grootte (pt)")}</label>
+      <button className="control icon-button" aria-label={t("Decrease font size", "Lettergrootte verkleinen")} onClick={() => setSize(style.fontSize - 1)}>−</button>
       <input id="folio-text-size" key={style.fontSize} type="number" step="0.5" min="6" max="144"
         defaultValue={Number(style.fontSize.toFixed(2))}
         onBlur={event => {
@@ -73,35 +75,35 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
           if (!Number.isFinite(event.target.valueAsNumber)) event.target.value = event.target.defaultValue
           else setSize(event.target.valueAsNumber)
         }} onKeyDown={event => { if (event.key === 'Enter') event.target instanceof HTMLInputElement && event.target.blur() }} />
-      <button className="control icon-button" aria-label="Increase font size" onClick={() => setSize(style.fontSize + 1)}>+</button>
+      <button className="control icon-button" aria-label={t("Increase font size", "Lettergrootte vergroten")} onClick={() => setSize(style.fontSize + 1)}>+</button>
     </div>
-    <div className="folio-format-buttons" role="group" aria-label="Text style">
-      {styleButtons.map(([name, letter, label]) => <button key={name} className="control" aria-label={label} title={label}
-        aria-pressed={style[name]} onClick={() => onChange(updateStyle({ [name]: !style[name] }))}>{letter}</button>)}
+    <div className="folio-format-buttons" role="group" aria-label={t("Text style", "Tekststijl")}>
+      {styleButtons.map(([name, enKey, nlKey, en, nl]) => <button key={name} className="control" aria-label={t(en, nl)} title={t(en, nl)}
+        aria-pressed={style[name]} onClick={() => onChange(updateStyle({ [name]: !style[name] }))}>{t(enKey, nlKey)}</button>)}
     </div>
-    <FormatRange label="Optical Stroke Thickness" min={0} max={1.5} step={0.05} value={style.opticalStroke} unit=" pt"
+    <FormatRange label={t("Optical Stroke Thickness", "Optische lijndikte")} min={0} max={1.5} step={0.05} value={style.opticalStroke} unit=" pt"
       preview={value => onPreview(updateStyle({ opticalStroke: value }))} commit={value => onChange(updateStyle({ opticalStroke: value }))} />
-    {colorPicker('ink', style.ink, 'Ink color')}
-    <div className="folio-format-buttons" role="group" aria-label="Alignment">
-      {alignments.map(name => <button key={name} className="control" aria-pressed={style.alignment === name}
-        onClick={() => onChange(updateStyle({ alignment: name }))}>{name[0].toUpperCase() + name.slice(1)}</button>)}
+    {colorPicker('ink', style.ink, t('Ink color', 'Inktkleur'))}
+    <div className="folio-format-buttons" role="group" aria-label={t("Alignment", "Uitlijning")}>
+      {alignments.map(([name, en, nl]) => <button key={name} className="control" aria-pressed={style.alignment === name}
+        onClick={() => onChange(updateStyle({ alignment: name }))}>{t(en, nl)}</button>)}
     </div>
-    <FormatRange label="Line height" min={1} max={2.2} step={0.05} value={style.lineHeight} unit="×"
+    <FormatRange label={t("Line height", "Regelafstand")} min={1} max={2.2} step={0.05} value={style.lineHeight} unit="×"
       preview={value => onPreview(updateStyle({ lineHeight: value }))} commit={value => onChange(updateStyle({ lineHeight: value }))} />
-    <FormatRange label="Letter spacing" min={-1} max={6} step={0.1} value={style.letterSpacing} unit=" pt"
+    <FormatRange label={t("Letter spacing", "Tekenafstand")} min={-1} max={6} step={0.1} value={style.letterSpacing} unit=" pt"
       preview={value => onPreview(updateStyle({ letterSpacing: value }))} commit={value => onChange(updateStyle({ letterSpacing: value }))} />
-    <label>Background Match
+    <label>{t("Background Match", "Achtergrond aanpassen")}
       <select value={block.backgroundMode} onChange={event => onChange(domain.TextBlock.createFrom({
         ...block, backgroundMode: event.target.value, backgroundCustom: fill, isModified: true,
       }))}>
-        <option value="auto">Auto</option><option value="none">None</option><option value="custom">Custom</option>
+        <option value="auto">{t("Auto", "Automatisch")}</option><option value="none">{t("None", "Geen")}</option><option value="custom">{t("Custom", "Aangepast")}</option>
       </select>
     </label>
-    {block.backgroundMode === 'custom' && colorPicker('background', fill, 'Fill color')}
-    <div className="folio-format-buttons" role="group" aria-label="Text rotation">
-      <button className="control" aria-label="Rotate text left 90°" onClick={() => rotate(-90)}>↶ 90°</button>
+    {block.backgroundMode === 'custom' && colorPicker('background', fill, t('Fill color', 'Vulkleur'))}
+    <div className="folio-format-buttons" role="group" aria-label={t("Text rotation", "Tekstrotatie")}>
+      <button className="control" aria-label={t("Rotate text left 90°", "Tekst 90° linksom draaien")} onClick={() => rotate(-90)}>↶ 90°</button>
       <span>{block.angle}°</span>
-      <button className="control" aria-label="Rotate text right 90°" onClick={() => rotate(90)}>90° ↷</button>
+      <button className="control" aria-label={t("Rotate text right 90°", "Tekst 90° rechtsom draaien")} onClick={() => rotate(90)}>90° ↷</button>
     </div>
     <dl className="folio-text-geometry">
       {Object.entries({ X: rect.x, Y: rect.y, W: rect.w, H: rect.h }).map(([label, value]) =>

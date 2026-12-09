@@ -1,3 +1,4 @@
+import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
 import {
   BeginGlyphSynthesis, DeriveRegularFont, DownloadHybridFont, DownloadStudioFont, ExtractFontGlyphs, FontCharacters,
@@ -6,11 +7,12 @@ import {
 import { domain } from '../../../wailsjs/go/models'
 import { EventsOn } from '../../../wailsjs/runtime/runtime'
 import { AIModelPicker, OpenRouterConnection, useOpenRouter } from '../inspector/AssistantPanel'
-import { studioFontFace } from '../rail/FontsTab'
+import { fontStatusLabel, fontStyleLabel, studioFontFace } from '../rail/FontsTab'
 import type { StudioFonts } from '../rail/FontsTab'
-import { GlyphMatrix } from './GlyphMatrix'
+import { GlyphMatrix, isSynthesizableGlyph } from './GlyphMatrix'
 
 const styles = ['Regular', 'Bold', 'Italic', 'Bold Italic'] as const
+const recommendedModel = { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5' }
 
 type Props = {
   studio: StudioFonts
@@ -18,11 +20,12 @@ type Props = {
   busy: boolean
   report: (reason: unknown) => void
   open: () => void
-  demo: () => void
+  hidden: boolean
   back: () => void
 }
 
-export function FontsWorkspace({ studio, preview, busy, report, open, demo, back }: Props) {
+export function FontsWorkspace({ studio, preview, busy, report, open, hidden, back }: Props) {
+  const t = useTranslation()
   const choice = studio.selection
   const selectedDoc = !choice?.installed && studio.entries.find(entry => entry.family === choice?.family)
   const selectedStudio = choice?.installed && studio.installed.includes(choice.family) ? choice.family : ''
@@ -30,45 +33,45 @@ export function FontsWorkspace({ studio, preview, busy, report, open, demo, back
   const stored = selectedStudio || (!entry ? studio.installed[0] : '')
   const family = entry?.family ?? stored ?? ''
   const id = `${preview ?? ''}/${stored ? 'studio' : 'document'}/${family}`
-  return <main className="folio-forge" aria-label="Hybrid Font Forge">
+  return <main className="folio-forge" hidden={hidden} aria-label={t("Hybrid Font Forge", "Hybride lettertypebewerking")}>
     <ForgeStyles />
     <header className="forge-header">
-      <h2>Hybrid Font Forge</h2>
+      <h2>{t("Hybrid Font Forge", "Hybride lettertypebewerking")}</h2>
       <div className="forge-actions">
-        <button className="control" disabled={studio.pending} onClick={() => void studio.upload()}>Upload .TTF/.OTF</button>
-        <button className="control" disabled={busy} onClick={demo}>Load Custom-Font Demo PDF</button>
-        <button className="control" disabled={busy} onClick={open}>Open Local PDF</button>
-        <button className="control" onClick={back}>Back to Editor</button>
+        <button className="control" disabled={studio.pending} onClick={() => void studio.upload()}>{t("Upload .TTF/.OTF", ".TTF/.OTF uploaden")}</button>
+        <button className="control" disabled={busy} onClick={open}>{t("Open Local PDF", "Lokale PDF openen")}</button>
+        <button className="control" onClick={back}>{t("Back to Editor", "Terug naar editor")}</button>
       </div>
     </header>
     <div className="forge-body">
-      <aside className="forge-nav" aria-label="Font families">
-        <h3>Document fonts</h3>
-        {studio.auditing && <p role="status">Auditing document fonts…</p>}
-        {!studio.auditing && !studio.entries.length && <p>No document fonts detected.</p>}
+      <aside className="forge-nav" aria-label={t("Font families", "Lettertypefamilies")}>
+        <h3>{t("Document fonts", "Documentlettertypen")}</h3>
+        {studio.auditing && <p role="status">{t("Auditing document fonts…", "Documentlettertypen controleren…")}</p>}
+        {!studio.auditing && !studio.entries.length && <p>{t("No document fonts detected.", "Geen documentlettertypen gevonden.")}</p>}
         {studio.entries.map(item => <button key={item.family} className="control forge-family" aria-pressed={item === entry}
           onClick={() => studio.select({ family: item.family, installed: false })}>
-          <strong>{item.family}</strong><small>{item.status}{item.embedded ? ' · Embedded' : ''}</small>
+          <strong>{item.family}</strong><small>{fontStatusLabel(item.status, t)}{item.embedded && t(' · Embedded', ' · Ingesloten')}</small>
         </button>)}
-        <h3>Installed Studio fonts</h3>
+        <h3>{t("Installed Studio fonts", "Geïnstalleerde Studio-lettertypen")}</h3>
         {studio.installed.map(name => <button key={name} className="control forge-family" aria-pressed={name === stored}
           onClick={() => studio.select({ family: name, installed: true })}>{name}</button>)}
       </aside>
       {family
-        ? <ForgeFamily key={id} {...{ studio, family, preview, stored, report }} entry={entry} />
-        : <section className="forge-content"><p>Open a PDF or upload a font to inspect its glyphs.</p></section>}
+        ? <ForgeFamily key={id} {...{ studio, family, preview, stored, report, hidden }} entry={entry} />
+        : <section className="forge-content"><p>{t("Open a PDF or upload a font to inspect its glyphs.", "Open een PDF of upload een lettertype om de tekens te bekijken.")}</p></section>}
     </div>
   </main>
 }
 
-function ForgeFamily({ studio, family, preview, stored, report, entry }: {
+function ForgeFamily({ studio, family, preview, stored, report, entry, hidden }: {
   studio: StudioFonts
   family: string
   preview?: string
   stored?: string
   report: Props['report']
-  entry?: domain.FontAuditEntry
+  entry?: domain.FontAuditEntry; hidden: boolean
 }) {
+  const t = useTranslation()
   const [extracted, setExtracted] = useState<domain.HybridFontFamily>()
   const [style, setStyle] = useState<(typeof styles)[number]>('Regular')
   const [characters, setCharacters] = useState('')
@@ -77,16 +80,16 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
   const [sample, setSample] = useState('MERIDIAN BRAND & DESIGN')
   const [face, setFace] = useState<FontFace>()
   const [pending, setPending] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<readonly [string, string]>()
   const active = useRef(true)
   const locked = useRef(false)
   const installed = studio.library.filter(asset => asset.font.family === family)
   const originalFace = installed.find(asset => asset.font.style === style)
-  const [glyphModel, setGlyphModel] = useState('')
+  const [glyphModel, setGlyphModel] = useState(recommendedModel.id)
   const [synthesized, setSynthesized] = useState(false)
   const [progress, setProgress] = useState<{ finished: number; total: number }>()
   const glyphJob = useRef<{ id: string; stopped: boolean } | undefined>(undefined)
-  const router = useOpenRouter()
+  const router = useOpenRouter(!hidden)
   const installedPreview = stored && !synthesized ? originalFace : undefined
   const stop = () => {
     const job = glyphJob.current
@@ -126,11 +129,11 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
       if (registered) document.fonts.delete(registered)
     }
   }, [extracted, installedPreview, report, style, thickness])
-  const run = async (label: string, action: () => Promise<boolean | void>) => {
+  const run = async (label: readonly [string, string] | undefined, action: () => Promise<boolean | void>) => {
     if (locked.current) return
     locked.current = true
     setPending(true)
-    setNotice('')
+    setNotice(undefined)
     try { if (await action() !== false && active.current) setNotice(label) }
     catch (reason) { if (active.current) report(reason) }
     finally { locked.current = false; if (active.current) setPending(false) }
@@ -139,9 +142,9 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
   const ready = !!extracted?.styles.some(variant => variant.glyphs?.length)
   const lockedUI = pending || studio.pending
   const known = new Set(extracted?.styles.flatMap(variant => variant.glyphs.map(glyph => glyph.character)))
-  const missing = [...characters].filter(character => !known.has(character))
-  const synthesize = (requested: string[]) => void run('', async () => {
-    const model = glyphModel || router.status?.defaultModel
+  const missing = [...characters].filter(character => isSynthesizableGlyph(character) && !known.has(character))
+  const synthesize = (requested: string[]) => void run(undefined, async () => {
+    const model = glyphModel
     if (!extracted || !requested.length || !model) return false
     const job = { id: '', stopped: false }
     glyphJob.current = job
@@ -178,61 +181,62 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
       if (active.current) setProgress(undefined)
       if (job.id) await StopGlyphSynthesis(job.id)
     }
-    if (active.current) setNotice(job.stopped ? `Stopped. ${generated} glyphs generated.`
-      : `${generated} of ${requested.length} requested glyphs generated.`)
+    if (active.current) setNotice(job.stopped ? [`Stopped. ${generated} glyphs generated.`, `Gestopt. ${generated} tekens gegenereerd.`]
+      : [`${generated} of ${requested.length} requested glyphs generated.`, `${generated} van ${requested.length} aangevraagde tekens gegenereerd.`])
     return false
   })
   return <section className="forge-content" aria-label={family}>
     <div className="forge-title"><h3>{family}</h3>
-      {entry && <p>{entry.names.join(' · ')} · {entry.blocks} blocks</p>}</div>
-    <div className="forge-actions" aria-label="Font styles">
+      {entry && <p>{entry.names.join(' · ')} · {t(`${entry.blocks} blocks`, `${entry.blocks} blokken`)}</p>}</div>
+    <div className="forge-actions" aria-label={t("Font styles", "Lettertypestijlen")}>
       {styles.map(value => {
         const variant = extracted?.styles.find(item => item.style === value)
         return <button key={value} className="control" disabled={!!progress} aria-pressed={style === value} onClick={() => setStyle(value)}>
-          {value}{variant ? ` · ${variant.glyphs.length} glyphs` : ''}
+          {fontStyleLabel(value, t)}{variant && t(` · ${variant.glyphs.length} glyphs`, ` · ${variant.glyphs.length} tekens`)}
         </button>
       })}
-      {!!selectedVariant?.stem && <output>Stem {Math.round(selectedVariant.stem)}u</output>}
+      {!!selectedVariant?.stem && <output>{t('Stem', 'Stamdikte')} {Math.round(selectedVariant.stem)}u</output>}
     </div>
-    <div className="forge-actions" aria-label="Font actions">
-      {!stored && <button className="control" disabled={lockedUI || !preview} onClick={() => void run('Glyph extraction complete', async () => {
+    <div className="forge-actions" aria-label={t("Font actions", "Lettertypeacties")}>
+      {!stored && <button className="control" disabled={lockedUI || !preview} onClick={() => void run(['Glyph extraction complete', 'Tekens geëxtraheerd'], async () => {
         if (preview) setExtracted(await ExtractFontGlyphs(preview, family))
-      })}>Extract Glyphs</button>}
-      <button className="control" disabled={lockedUI || !ready} onClick={() => void run('Regular outlines derived', async () => {
+      })}>{t("Extract Glyphs", "Tekens extraheren")}</button>}
+      <button className="control" disabled={lockedUI || !ready} onClick={() => void run(['Regular outlines derived', 'Contouren voor de normale stijl afgeleid'], async () => {
         if (extracted) {
           setExtracted(await DeriveRegularFont(extracted))
           setStyle('Regular')
         }
-      })}>Derive Regular from Bold/Italic</button>
-      <button className="control forge-primary" disabled={lockedUI || !ready} onClick={() => void run('Saved and activated in the editor', () =>
+      })}>{t("Derive Regular from Bold/Italic", "Normale stijl afleiden uit vet of cursief")}</button>
+      <button className="control forge-primary" disabled={lockedUI || !ready} onClick={() => void run(['Saved and activated in the editor', 'Opgeslagen en geactiveerd in de editor'], () =>
         studio.change(async () => { if (extracted) await SaveHybridFont(extracted, thickness, entry?.names ?? []) })
-      )}>Save &amp; Activate in Editor</button>
-      <button className="control" disabled={lockedUI || !ready && !installedPreview} onClick={() => void run('Font downloaded', () =>
+      )}>{t("Save & Activate in Editor", "Opslaan en activeren in de editor")}</button>
+      <button className="control" disabled={lockedUI || !ready && !installedPreview} onClick={() => void run(['Font downloaded', 'Lettertype gedownload'], () =>
         stored && thickness === 0 && installedPreview ? DownloadStudioFont(family, installedPreview.font.id)
           : extracted ? DownloadHybridFont(extracted, style, thickness, false) : Promise.resolve(false)
-      )}>{stored && thickness === 0 && installedPreview?.font.format === 'ttf' ? 'Download .TTF' : 'Download .OTF'}</button>
-      <button className="control" disabled={lockedUI || !ready && !stored} onClick={() => void run('Font family downloaded', () =>
+      )}>{stored && thickness === 0 && installedPreview?.font.format === 'ttf' ? t('Download .TTF', '.TTF downloaden') : t('Download .OTF', '.OTF downloaden')}</button>
+      <button className="control" disabled={lockedUI || !ready && !stored} onClick={() => void run(['Font family downloaded', 'Lettertypefamilie gedownload'], () =>
         stored && thickness === 0 && !synthesized ? DownloadStudioFont(family, '')
           : extracted ? DownloadHybridFont(extracted, style, thickness, true) : Promise.resolve(false)
-      )}>Download Family</button>
+      )}>{t("Download Family", "Lettertypefamilie downloaden")}</button>
     </div>
-    {ready && (router.status?.source ? <div className="forge-actions" aria-label="AI glyph synthesis">
-      <AIModelPicker label="Glyph model" value={glyphModel || router.status.defaultModel} disabled={lockedUI} onChange={setGlyphModel} />
-      <button className="control" disabled={lockedUI || !missing.length} onClick={() => synthesize(missing)}>Synthesize Missing with AI</button>
-      {progress && <><progress aria-label="Glyph synthesis progress" value={progress.finished} max={progress.total} />
-        <button className="control" onClick={stop}>Stop</button></>}
-    </div> : <OpenRouterConnection router={router} description="Connect OpenRouter to fill missing glyphs." />)}
-    {pending && !progress && <p role="status">Working…</p>}
-    {notice && !pending && <p role="status">{notice}</p>}
-    {!ready && !pending && extracted && <p>No recoverable outlines were found for this font.</p>}
-    {(ready || installedPreview) && <section className="forge-tester" aria-label="Type Tester">
-      <div className="forge-title"><h3>Type Tester</h3></div>
+    {ready && (router.status?.source ? <div className="forge-actions" aria-label={t("AI glyph synthesis", "Tekens genereren met AI")}>
+      <AIModelPicker label={t("Glyph model", "AI-model voor tekens")} value={glyphModel} recommended={recommendedModel}
+        disabled={lockedUI} onChange={setGlyphModel} />
+      <button className="control" disabled={lockedUI || !missing.length} onClick={() => synthesize(missing)}>{t("Synthesize Missing with AI", "Ontbrekende letters aanvullen met AI")}</button>
+      {progress && <><progress aria-label={t("Glyph synthesis progress", "Voortgang van tekengeneratie")} value={progress.finished} max={progress.total} />
+        <button className="control" onClick={stop}>{t("Stop", "Stoppen")}</button></>}
+    </div> : <OpenRouterConnection router={router} description={t('Connect OpenRouter to fill missing letters.', 'Koppel OpenRouter om ontbrekende letters aan te vullen.')} />)}
+    {pending && !progress && <p role="status">{t("Working…", "Bezig…")}</p>}
+    {notice && !pending && <p role="status">{t(...notice)}</p>}
+    {!ready && !pending && extracted && <p>{t("No recoverable outlines were found for this font.", "Er zijn geen bruikbare contouren gevonden voor dit lettertype.")}</p>}
+    {(ready || installedPreview) && <section className="forge-tester" aria-label={t("Type Tester", "Lettertype testen")}>
+      <div className="forge-title"><h3>{t("Type Tester", "Lettertype testen")}</h3></div>
       <div className="forge-actions">
-        <label>Font size <input type="range" min="14" max="96" value={size} onChange={event => setSize(Number(event.target.value))} /> <output>{size}px</output></label>
-        <label>Vector Stroke Thickness <input type="range" min="-20" max="40" value={thickness}
+        <label>{t("Font size", "Lettergrootte")} <input type="range" min="14" max="96" value={size} onChange={event => setSize(Number(event.target.value))} /> <output>{size}px</output></label>
+        <label>{t("Vector Stroke Thickness", "Lijndikte van contouren")} <input type="range" min="-20" max="40" value={thickness}
           onChange={event => setThickness(Number(event.target.value))} disabled={!ready} /> <output>{thickness}u</output></label>
       </div>
-      <textarea aria-label="Type Tester text" value={sample} onChange={event => setSample(event.target.value)}
+      <textarea aria-label={t("Type Tester text", "Voorbeeldtekst")} value={sample} onChange={event => setSample(event.target.value)}
         style={{ fontSize: size, fontFamily: face?.family, fontWeight: face?.weight, fontStyle: face?.style }} />
     </section>}
     {extracted && <GlyphMatrix {...{ characters, style, face }} family={extracted} regenerating={lockedUI}
@@ -250,7 +254,7 @@ function withAIGlyphs(family: domain.HybridFontFamily, style: string, generated:
 
 function ForgeStyles() {
   return <style>{`
-    .folio-forge { grid-row: 3; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); color: var(--color-ink); }
+    .folio-forge:not([hidden]) { grid-row: 3; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); color: var(--color-ink); }
     .forge-header, .forge-actions, .forge-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .forge-header { justify-content: space-between; padding: 12px 20px; background: var(--color-surface);
       border-block-end: 1px solid var(--color-border-hairline); }
