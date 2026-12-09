@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ApplyText, DefaultPreferences, LoadSettings, OpenDraft, OpenSample, PickTextColor, Samples, UpdateSettings } from '../wailsjs/go/app/App'
+import { ApplyText, DefaultPreferences, LoadSettings, OpenDraft, OpenFontDemo, OpenSample, PickTextColor, Samples, UpdateSettings } from '../wailsjs/go/app/App'
 import { domain } from '../wailsjs/go/models'
 import { DocumentStage } from './components/canvas/DocumentStage'
 import { FindReplaceBar, textKey } from './components/canvas/FindReplaceBar'
@@ -17,7 +17,9 @@ import { StudioToolbar } from './components/layout/StudioToolbar'
 import { TopHeaderBar } from './components/layout/TopHeaderBar'
 import type { Mode } from './components/layout/TopHeaderBar'
 import { SignatureModal } from './components/modals/SignatureModal'
+import { FontsTab, fontSubstitution, useStudioFonts } from './components/rail/FontsTab'
 import { PageCardStyles } from './components/rail/PagesTab'
+import { FontsWorkspace } from './components/workspaces/FontsWorkspace'
 import { OrganizePagesView } from './components/workspaces/OrganizePagesView'
 import { SettingsWorkspace } from './components/workspaces/SettingsWorkspace'
 import { useDocument } from './hooks/useDocument'
@@ -42,6 +44,7 @@ export default function App() {
   const workspace = useDocument(preferences?.autosaveMs ?? 2000)
   const { run, refreshDrafts, report, document, busy } = workspace
   const preview = document?.preview
+  const studioFonts = useStudioFonts(preview?.id, report)
   const overlay = useOverlayWorkspace(document, run, report, busy, preferences?.reviewerName?.trim() || 'Reviewer')
   const stageMode = mode === 'edit' || mode === 'annotate' || mode === 'insert' ? mode : null
   const text = useTextPages(document, report)
@@ -179,7 +182,6 @@ export default function App() {
   })
 
   const pageControls = document ? { document, busy, show: showPage, edit: workspace.editPages } : null
-
   return (
     <div className="studio-shell" style={stageMode ? undefined : { gridTemplateRows: '48px 0 minmax(0, 1fr)' }}>
       <style>{`
@@ -205,7 +207,7 @@ export default function App() {
       {overlay.imagePicker}
       {overlay.modal && <SignatureModal close={overlay.closeModal} place={overlay.placeSignature}
         saved={overlay.signatures} removed={overlay.removeSignature} />}
-      <TopHeaderBar key={document?.id} title={preview?.title} mode={mode} busy={busy} onModeChange={changeMode} onExport={overlay.exportPDF}
+      <TopHeaderBar key={document?.id} title={preview?.title} mode={mode} busy={busy} onModeChange={changeMode} onExport={overlay.exportPDF} missingFonts={studioFonts.missing}
         saveStatus={workspace.saveStatus} onRename={workspace.rename} retrySave={workspace.retrySave} />
       <div hidden={!stageMode}>
         <StudioToolbar busy={busy} mode={stageMode ?? 'edit'} overlayTool={overlay.tool} onOverlayTool={overlay.changeTool}
@@ -220,6 +222,8 @@ export default function App() {
       <div className="folio-editor-body" hidden={!stageMode}>
         <div hidden={!sidebar} style={{ minHeight: 0 }}>
           {sidebar && <LeftStudioRail pages={pageControls && { ...pageControls, current: page - 1 }}
+            fonts={<FontsTab studio={studioFonts} open={(family, installed = false) => { studioFonts.select({ family, installed }); changeMode('fonts') }}
+              substitute={text.complete && !busy ? (entry, family) => applyText('style', fontSubstitution(text.pages, entry, family)) : undefined} />}
             files={{ ...workspace, samples, activeID: document?.id }} notes={overlay.notes} openNote={note => {
               overlay.changeTool('select'); overlay.select(note.overlay.id); setMode('annotate'); setJump({ index: note.page })
             }} />}
@@ -249,7 +253,7 @@ export default function App() {
             busy={busy} undo={workspace.undo} redo={workspace.redo} goTo={workspace.goTo} close={toggleHistory} />}
         </div>
         {formatOpen && document && mode === 'edit' && <RightDock selected={selected} page={preview?.pages[page - 1]} blockCount={text.pages[page - 1]?.length ?? 0}
-          busy={busy} originalFonts={fonts} recent={recent} onClose={() => setFormatOpen(false)}
+          busy={busy} originalFonts={fonts} installedFonts={studioFonts.installed} recommendedFonts={studioFonts.recommended} recent={recent} onClose={() => setFormatOpen(false)}
           onChange={updateStyle} onPreview={block => setTextPreview(reflowBlock(block))} onColor={changeColor}
           onPick={target => { setSampled(''); setPicker(target) }} />}
         {formatOpen && stageMode && stageMode !== 'edit' && <OverlayFormatPanel {...overlay} close={() => setFormatOpen(false)}
@@ -257,6 +261,8 @@ export default function App() {
       </div>
       {mode === 'organize' && pageControls && <OrganizePagesView key={document?.id} {...pageControls}
         merge={workspace.merge} extract={workspace.extract} />}
+      {mode === 'fonts' && <FontsWorkspace studio={studioFonts} preview={preview?.id} busy={busy} report={report}
+        open={workspace.open} demo={() => void run(OpenFontDemo, true)} back={() => changeMode('edit')} />}
       {mode === 'settings' && preferences && <SettingsWorkspace settings={preferences} drafts={workspace.drafts.length}
         busy={busy} change={changePreferences} reset={() => void run(async () => commitSettings(await DefaultPreferences()))}
         back={() => setMode('edit')} />}

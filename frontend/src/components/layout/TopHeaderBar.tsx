@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 
-export type Mode = 'edit' | 'annotate' | 'insert' | 'organize' | 'settings'
+export type Mode = 'edit' | 'annotate' | 'insert' | 'organize' | 'fonts' | 'settings'
 
 type Props = {
   title?: string
   mode: Mode
   busy: boolean
+  missingFonts: number
   saveStatus?: string
   onModeChange: (mode: Mode) => void
   onRename: (title: string) => void
@@ -13,7 +14,7 @@ type Props = {
   onExport: () => void
 }
 
-export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRename, retrySave, onExport }: Props) {
+export function TopHeaderBar({ title, mode, busy, missingFonts, saveStatus, onModeChange, onRename, retrySave, onExport }: Props) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   const cancelled = useRef(false)
@@ -29,6 +30,7 @@ export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRe
         .folio-mode-nav { display: flex; flex: none; gap: 4px; }
         .folio-mode-nav button[aria-pressed="true"] { border-color: var(--color-accent);
           color: var(--color-accent-ink); background: var(--color-accent-tint); }
+        .folio-mode-nav .font-count { color: var(--color-danger); font-family: var(--font-mono); }
         .folio-export { background: var(--color-accent); color: var(--color-on-accent); white-space: nowrap; }
         .folio-export:hover:not(:disabled) { background: var(--color-accent-hover); }
         @media (max-width: 760px) {
@@ -70,6 +72,9 @@ export function TopHeaderBar({ title, mode, busy, saveStatus, onModeChange, onRe
         <button className="control" aria-pressed={mode === 'annotate'} disabled={!title} onClick={() => onModeChange('annotate')}>Annotate</button>
         <button className="control" aria-pressed={mode === 'insert'} disabled={!title} onClick={() => onModeChange('insert')}>Sign &amp; Insert</button>
         <button className="control" aria-pressed={mode === 'organize'} disabled={!title} onClick={() => onModeChange('organize')}>Organize</button>
+        <button className="control" aria-pressed={mode === 'fonts'} onClick={() => onModeChange('fonts')}>
+          Fonts{missingFonts > 0 && <span className="font-count" title={`${missingFonts} missing fonts`}>{missingFonts}</span>}
+        </button>
         <button className="control" aria-pressed={mode === 'settings'} onClick={() => onModeChange('settings')}>Settings</button>
       </nav>
       <button className="control folio-export" disabled={busy || !title} onClick={onExport}>Export PDF</button>

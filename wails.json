@@ -7,7 +7,14 @@
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "",
+    "name": "Jouw naam of bedrijfsnaam",
     "email": "mdschavemaker@gmail.com"
+  },
+  "info": {
+    "companyName": "Mittaz",
+    "productName": "Folio",
+    "productVersion": "0.1.0",
+    "copyright": "Copyright © 2026",
+    "comments": "PDF Editor"
   }
 }

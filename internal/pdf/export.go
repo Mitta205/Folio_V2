@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"Folio_V2/internal/domain"
 
@@ -28,12 +29,16 @@ func Export(c context.Context, state domain.DocumentState, pages []domain.PageRe
 		return nil, fmt.Errorf("read pages for export: %w", err)
 	}
 	edits := indexExportEdits(state)
+	fonts, err := prepareExportFonts(c, doc, state.TextEdits)
+	if err != nil {
+		return nil, err
+	}
 	for i, ref := range pages {
 		if err := c.Err(); err != nil {
 			return nil, err
 		}
 		if page := edits[ref.ID]; page != nil {
-			if err := exportPage(c, doc, i+1, page); err != nil {
+			if err := exportPage(c, doc, i+1, page, fonts); err != nil {
 				return nil, fmt.Errorf("export page %d: %w", i+1, err)
 			}
 		}
@@ -94,7 +99,7 @@ type exportCanvas struct {
 	content   bytes.Buffer
 }
 
-func exportPage(c context.Context, doc *model.Context, number int, edits *pageEdits) error {
+func exportPage(c context.Context, doc *model.Context, number int, edits *pageEdits, fonts map[exportFace]*embeddedFace) error {
 	page, _, attrs, err := doc.PageDict(c, number, true)
 	if err != nil {
 		return err
@@ -107,7 +112,7 @@ func exportPage(c context.Context, doc *model.Context, number int, edits *pageEd
 		canvas.maskText(text)
 	}
 	for _, text := range edits.text {
-		if err := canvas.drawText(text); err != nil {
+		if err := canvas.drawExportText(text, fonts[exportFaceFor(text.Style)]); err != nil {
 			return err
 		}
 	}
@@ -120,6 +125,83 @@ func exportPage(c context.Context, doc *model.Context, number int, edits *pageEd
 		return nil
 	}
 	return canvas.appendTo(page, attrs)
+}
+
+type fontLibraryKey struct{}
+
+// WithFontLibrary supplies installed font assets to exports made in this context.
+func WithFontLibrary(ctx context.Context, load func() ([]domain.FontAsset, error)) context.Context {
+	return context.WithValue(ctx, fontLibraryKey{}, load)
+}
+
+type exportFace struct {
+	name  string
+	style domain.FontStyle
+}
+
+func exportFaceFor(style domain.TextStyle) exportFace {
+	named := faceStyle(style.Font)
+	return exportFace{style.Font, styleOf(style.Bold || named.Bold(), style.Italic || named.Italic())}
+}
+
+func (p *exportCanvas) drawExportText(block domain.TextBlock, face *embeddedFace) error {
+	if face == nil {
+		return p.drawText(block)
+	}
+	if !block.IsModified || block.Text == "" {
+		return nil
+	}
+	id, err := p.resource("Font", *face.ref)
+	if err != nil {
+		return err
+	}
+	style := block.Style
+	p.write("q\n")
+	width, _ := p.localRect(block.Rect, block.Angle)
+	p.color(style.Ink, "rg")
+	p.color(style.Ink, "RG")
+	lineHeight := style.FontSize * style.LineHeight
+	baseline := (lineHeight-style.FontSize)/2 + .8*style.FontSize
+	for _, line := range face.lines(block.Text, style, width) {
+		if err := p.Err(); err != nil {
+			return err
+		}
+		p.drawEmbeddedLine(id, face, style, line, width, baseline)
+		baseline += lineHeight
+	}
+	p.write("Q\n")
+	return nil
+}
+
+func (p *exportCanvas) drawEmbeddedLine(id string, face *embeddedFace, style domain.TextStyle, line exportLine, width, baseline float64) {
+	if line.value == "" {
+		return
+	}
+	x, spacing, mode := 0.0, 0.0, 0
+	switch style.Alignment {
+	case "center":
+		x = (width - line.width) / 2
+	case "right":
+		x = width - line.width
+	case "justify":
+		if spaces := strings.Count(line.value, " "); spaces > 0 && line.wrap {
+			spacing = max(0, width-line.width) / float64(spaces)
+		}
+	}
+	if style.OpticalStroke > 0 {
+		mode = 2
+		p.write("%.6f w 1 j\n", style.OpticalStroke)
+	}
+	p.write("BT /%s %.6f Tf %d Tr %.6f Tc 1 0 0 -1 %.6f %.6f Tm [%s] TJ ET\n",
+		id, style.FontSize, mode, style.LetterSpacing, x, baseline, face.encode(line.value, spacing*1000/style.FontSize))
+	p.write("%.6f w\n", max(.5, style.FontSize/16))
+	end := line.width + float64(strings.Count(line.value, " "))*spacing
+	if style.Underline {
+		p.rule(x, baseline+style.FontSize*.1, end)
+	}
+	if style.Strike {
+		p.rule(x, baseline-style.FontSize*.3, end)
+	}
 }
 
 // displayMatrix maps top-down displayed points to the unrotated PDF crop box.

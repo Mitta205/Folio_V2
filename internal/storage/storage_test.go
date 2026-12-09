@@ -149,6 +149,42 @@ func TestEC26FailedAtomicWriteLeavesPreviousFile(t *testing.T) {
 	}
 }
 
+func TestFontLibrarySavesAndReplacesFamilyAtomically(t *testing.T) {
+	store := New(t.TempDir())
+	regular := domain.FontAsset{StudioFont: domain.StudioFont{
+		Family: "Folio fixture", Style: domain.FontRegular, Format: "otf", Aliases: []string{"TT0"},
+	}, Data: []byte("first")}
+	italic := domain.FontAsset{StudioFont: domain.StudioFont{
+		Family: regular.Family, Style: domain.FontItalic, Format: "otf",
+	}, Data: []byte("italic")}
+	stored, err := store.SaveFonts([]domain.FontAsset{regular, italic})
+	if err != nil || len(stored) != 2 || stored[0].ID == stored[1].ID {
+		t.Fatalf("save family: %+v, %v", stored, err)
+	}
+	regular.Data = []byte("replaced")
+	regular.Aliases = []string{"TT1"}
+	replaced, err := store.SaveFonts([]domain.FontAsset{regular})
+	if err != nil || replaced[0].ID != stored[0].ID || len(replaced[0].Aliases) != 2 {
+		t.Fatalf("replace face: %+v, %v", replaced, err)
+	}
+	invalid := italic
+	invalid.Family = "Different family"
+	if _, err := store.SaveFonts([]domain.FontAsset{italic, invalid}); err == nil {
+		t.Fatal("mixed families were saved")
+	}
+	loaded, err := store.LoadFonts()
+	if err != nil || len(loaded) != 2 || !bytes.Equal(loaded[0].Data, regular.Data) {
+		t.Fatalf("reload family: %+v, %v", loaded, err)
+	}
+	if err := store.RemoveFont(stored[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = store.LoadFonts()
+	if err != nil || len(loaded) != 1 || loaded[0].ID != stored[1].ID {
+		t.Fatalf("removing one face damaged the rest of the family: %+v, %v", loaded, err)
+	}
+}
+
 func TestEC26BadDraftAndSettingsDoNotEraseGoodData(t *testing.T) {
 	store := New(t.TempDir())
 	settings, err := store.LoadSettings()

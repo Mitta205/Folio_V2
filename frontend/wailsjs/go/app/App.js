@@ -34,12 +34,40 @@ export function DeleteSignature(arg1) {
   return window['go']['app']['App']['DeleteSignature'](arg1);
 }
 
+export function DeriveRegularFont(arg1) {
+  return window['go']['app']['App']['DeriveRegularFont'](arg1);
+}
+
+export function DownloadHybridFont(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['DownloadHybridFont'](arg1, arg2, arg3, arg4);
+}
+
+export function DownloadStudioFont(arg1, arg2) {
+  return window['go']['app']['App']['DownloadStudioFont'](arg1, arg2);
+}
+
 export function ExportFinalPDF(arg1) {
   return window['go']['app']['App']['ExportFinalPDF'](arg1);
 }
 
+export function ExtractFontGlyphs(arg1, arg2) {
+  return window['go']['app']['App']['ExtractFontGlyphs'](arg1, arg2);
+}
+
 export function ExtractPages(arg1, arg2) {
   return window['go']['app']['App']['ExtractPages'](arg1, arg2);
+}
+
+export function FontAudit(arg1) {
+  return window['go']['app']['App']['FontAudit'](arg1);
+}
+
+export function FontCharacters() {
+  return window['go']['app']['App']['FontCharacters']();
+}
+
+export function FontLibrary() {
+  return window['go']['app']['App']['FontLibrary']();
 }
 
 export function GoToHistory(arg1, arg2) {
@@ -66,6 +94,10 @@ export function OpenDraft(arg1) {
   return window['go']['app']['App']['OpenDraft'](arg1);
 }
 
+export function OpenFontDemo() {
+  return window['go']['app']['App']['OpenFontDemo']();
+}
+
 export function OpenPDF(arg1) {
   return window['go']['app']['App']['OpenPDF'](arg1);
 }
@@ -82,6 +114,14 @@ export function PickTextColor(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['PickTextColor'](arg1, arg2, arg3, arg4);
 }
 
+export function PreviewHybridFont(arg1, arg2, arg3) {
+  return window['go']['app']['App']['PreviewHybridFont'](arg1, arg2, arg3);
+}
+
+export function RemoveStudioFont(arg1) {
+  return window['go']['app']['App']['RemoveStudioFont'](arg1);
+}
+
 export function RenameDocument(arg1, arg2) {
   return window['go']['app']['App']['RenameDocument'](arg1, arg2);
 }
@@ -94,12 +134,20 @@ export function RenderThumbnail(arg1, arg2) {
   return window['go']['app']['App']['RenderThumbnail'](arg1, arg2);
 }
 
+export function ReopenFontFamily(arg1) {
+  return window['go']['app']['App']['ReopenFontFamily'](arg1);
+}
+
 export function Samples() {
   return window['go']['app']['App']['Samples']();
 }
 
 export function SaveDraft(arg1) {
   return window['go']['app']['App']['SaveDraft'](arg1);
+}
+
+export function SaveHybridFont(arg1, arg2, arg3) {
+  return window['go']['app']['App']['SaveHybridFont'](arg1, arg2, arg3);
 }
 
 export function SaveSignature(arg1) {
@@ -112,4 +160,8 @@ export function TextPage(arg1, arg2, arg3) {
 
 export function UpdateSettings(arg1) {
   return window['go']['app']['App']['UpdateSettings'](arg1);
+}
+
+export function UploadStudioFont(arg1) {
+  return window['go']['app']['App']['UploadStudioFont'](arg1);
 }

@@ -19,9 +19,23 @@ export function DeleteDraft(arg1:string):Promise<void>;
 
 export function DeleteSignature(arg1:string):Promise<void>;
 
+export function DeriveRegularFont(arg1:domain.HybridFontFamily):Promise<domain.HybridFontFamily>;
+
+export function DownloadHybridFont(arg1:domain.HybridFontFamily,arg2:string,arg3:number,arg4:boolean):Promise<boolean>;
+
+export function DownloadStudioFont(arg1:string,arg2:string):Promise<boolean>;
+
 export function ExportFinalPDF(arg1:string):Promise<boolean>;
 
+export function ExtractFontGlyphs(arg1:string,arg2:string):Promise<domain.HybridFontFamily>;
+
 export function ExtractPages(arg1:string,arg2:Array<string>):Promise<boolean>;
+
+export function FontAudit(arg1:string):Promise<Array<domain.FontAuditEntry>>;
+
+export function FontCharacters():Promise<string>;
+
+export function FontLibrary():Promise<Array<domain.FontPreview>>;
 
 export function GoToHistory(arg1:string,arg2:number):Promise<domain.DocumentView>;
 
@@ -35,6 +49,8 @@ export function MergePDF(arg1:string):Promise<domain.DocumentView>;
 
 export function OpenDraft(arg1:string):Promise<domain.DocumentView>;
 
+export function OpenFontDemo():Promise<domain.DocumentView>;
+
 export function OpenPDF(arg1:string):Promise<domain.DocumentView>;
 
 export function OpenSample(arg1:string):Promise<domain.DocumentView>;
@@ -43,18 +59,28 @@ export function PageAction(arg1:string,arg2:string,arg3:Array<string>):Promise<d
 
 export function PickTextColor(arg1:string,arg2:number,arg3:number,arg4:number):Promise<string>;
 
+export function PreviewHybridFont(arg1:domain.HybridFontFamily,arg2:string,arg3:number):Promise<domain.FontPreview>;
+
+export function RemoveStudioFont(arg1:string):Promise<void>;
+
 export function RenameDocument(arg1:string,arg2:string):Promise<domain.DocumentView>;
 
 export function RenderPage(arg1:string,arg2:number,arg3:number,arg4:number,arg5:number):Promise<string>;
 
 export function RenderThumbnail(arg1:string,arg2:number):Promise<string>;
 
+export function ReopenFontFamily(arg1:string):Promise<domain.HybridFontFamily>;
+
 export function Samples():Promise<Array<domain.SampleDescriptor>>;
 
 export function SaveDraft(arg1:string):Promise<void>;
+
+export function SaveHybridFont(arg1:domain.HybridFontFamily,arg2:number,arg3:Array<string>):Promise<void>;
 
 export function SaveSignature(arg1:string):Promise<domain.Signature>;
 
 export function TextPage(arg1:string,arg2:string,arg3:number):Promise<Array<domain.TextBlock>>;
 
 export function UpdateSettings(arg1:domain.StudioPreferences):Promise<domain.DocumentView>;
+
+export function UploadStudioFont(arg1:Array<string>):Promise<boolean>;

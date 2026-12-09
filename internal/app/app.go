@@ -28,6 +28,7 @@ func New(renderer pdf.PageRenderer) (*App, func(context.Context), func(context.C
 		ready: make(chan struct{}), lifetime: lifetime, pdf: pdf.NewService(renderer),
 		store: storage.New(""), settings: domain.DefaultPreferences(),
 	}
+	app.lifetime = pdf.WithFontLibrary(app.lifetime, app.store.LoadFonts)
 	startup := func(ctx context.Context) {
 		app.wailsCtx = ctx
 		close(app.ready)

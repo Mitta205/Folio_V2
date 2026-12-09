@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { domain } from '../../../wailsjs/go/models'
 import { ColorWheelPicker } from './ColorWheelPicker'
+import { prepareFontChoice } from '../rail/FontsTab'
 
 export type ColorTarget = 'ink' | 'background'
 type Props = {
   block: domain.TextBlock
   originalFonts: string[]
+  installedFonts: string[]
+  recommendedFonts: string[]
   recent: string[]
   onPreview: (block: domain.TextBlock) => void
   onChange: (block: domain.TextBlock, action?: 'style' | 'rotate') => void
@@ -24,7 +27,7 @@ export function withTextColor(block: domain.TextBlock, target: ColorTarget, colo
     : { ...block, backgroundMode: 'custom', backgroundCustom: color, isModified: true })
 }
 
-export function TextFormatPanel({ block, originalFonts, recent, onPreview, onChange, onColor, onPick }: Props) {
+export function TextFormatPanel({ block, originalFonts, installedFonts, recommendedFonts, recent, onPreview, onChange, onColor, onPick }: Props) {
   const { style, rect } = block
   const updateStyle = (fields: Partial<domain.TextStyle>) => domain.TextBlock.createFrom({
     ...block, style: { ...style, ...fields }, isModified: true,
@@ -40,15 +43,24 @@ export function TextFormatPanel({ block, originalFonts, recent, onPreview, onCha
     value={value} recent={recent} onPick={() => onPick(target)}
     onPreview={color => onPreview(withTextColor(block, target, color))} onChange={color => onColor(target, color)} />
   const font = (name: string) => <option key={name}>{name}</option>
+  const standard = ['Helvetica', 'Times-Roman', 'Courier']
+  const originals = originalFonts.filter(name => !installedFonts.includes(name))
+  const recommended = recommendedFonts.filter(name => ![...originals, ...installedFonts, ...standard].includes(name))
 
   return <div className="folio-format-fields">
     <label>Font
-      <select value={style.font} onChange={event => onChange(updateStyle({ font: event.target.value }))}>
-        {originalFonts.length > 0 && <optgroup label="Document Original">{originalFonts.map(font)}</optgroup>}
+      <select value={style.font} onChange={event => {
+        const name = event.target.value
+        if (recommended.includes(name)) prepareFontChoice(name)
+        onChange(updateStyle({ font: name }))
+      }}>
+        {originals.length > 0 && <optgroup label="Document Original">{originals.map(font)}</optgroup>}
+        {recommended.length > 0 && <optgroup label="Recommended Similar">{recommended.map(font)}</optgroup>}
+        {installedFonts.length > 0 && <optgroup label="Installed Studio / Hybrid Fonts">{installedFonts.map(font)}</optgroup>}
         <optgroup label="Standard PDF Fonts">
-          {['Helvetica', 'Times-Roman', 'Courier'].filter(name => !originalFonts.includes(name)).map(font)}
+          {standard.filter(name => ![...originals, ...installedFonts].includes(name)).map(font)}
         </optgroup>
-        {!originalFonts.includes(style.font) && !['Helvetica', 'Times-Roman', 'Courier'].includes(style.font) && font(style.font)}
+        {![...originals, ...installedFonts, ...recommended, ...standard].includes(style.font) && font(style.font)}
       </select>
     </label>
     <div className="folio-format-size">

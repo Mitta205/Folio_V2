@@ -328,7 +328,204 @@ export namespace domain {
 		    return a;
 		}
 	}
+	export class FontAuditEntry {
+	    family: string;
+	    names: string[];
+	    embedded: boolean;
+	    blocks: number;
+	    category: string;
+	    status: string;
+	    similar: string[];
 	
+	    static createFrom(source: any = {}) {
+	        return new FontAuditEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.family = source["family"];
+	        this.names = source["names"];
+	        this.embedded = source["embedded"];
+	        this.blocks = source["blocks"];
+	        this.category = source["category"];
+	        this.status = source["status"];
+	        this.similar = source["similar"];
+	    }
+	}
+	export class StudioFont {
+	    id: string;
+	    family: string;
+	    name: string;
+	    style: string;
+	    format: string;
+	    hybrid: boolean;
+	    aliases: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new StudioFont(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.family = source["family"];
+	        this.name = source["name"];
+	        this.style = source["style"];
+	        this.format = source["format"];
+	        this.hybrid = source["hybrid"];
+	        this.aliases = source["aliases"];
+	    }
+	}
+	export class FontPreview {
+	    font: StudioFont;
+	    data: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FontPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.font = this.convertValues(source["font"], StudioFont);
+	        this.data = source["data"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class GlyphPoint {
+	    x: number;
+	    y: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new GlyphPoint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	    }
+	}
+	
+	
+	export class RetrievedGlyph {
+	    character: string;
+	    advance: number;
+	    contours: GlyphPoint[][];
+	    source: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RetrievedGlyph(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.character = source["character"];
+	        this.advance = source["advance"];
+	        this.contours = this.convertValues(source["contours"], GlyphPoint);
+	        this.source = source["source"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class StyleVariant {
+	    style: string;
+	    stem: number;
+	    glyphs: RetrievedGlyph[];
+	
+	    static createFrom(source: any = {}) {
+	        return new StyleVariant(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.style = source["style"];
+	        this.stem = source["stem"];
+	        this.glyphs = this.convertValues(source["glyphs"], RetrievedGlyph);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class HybridFontFamily {
+	    family: string;
+	    styles: StyleVariant[];
+	
+	    static createFrom(source: any = {}) {
+	        return new HybridFontFamily(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.family = source["family"];
+	        this.styles = this.convertValues(source["styles"], StyleVariant);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	
 	
@@ -368,6 +565,7 @@ export namespace domain {
 	        this.aspectRatio = source["aspectRatio"];
 	    }
 	}
+	
 	
 	
 	export class StudioSettings {
@@ -434,6 +632,7 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
 	
 	
 

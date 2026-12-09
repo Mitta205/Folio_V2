@@ -15,6 +15,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// Version wordt tijdens het bouwen automatisch overschreven via -ldflags (bijv. v0.1.0).
+var Version = "dev"
+
 func main() {
 	renderer, err := pdf.NewPDFiumRenderer()
 	if err != nil {
