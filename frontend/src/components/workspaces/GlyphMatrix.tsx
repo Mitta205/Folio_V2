@@ -4,11 +4,13 @@ import type { domain } from '../../../wailsjs/go/models'
 const filters = ['All', 'Missing', 'A–Z', 'a–z', '0–9', 'Signs'] as const
 type Filter = typeof filters[number]
 
-export function GlyphMatrix({ characters, family, style, face }: {
+export function GlyphMatrix({ characters, family, style, face, regenerate, regenerating }: {
   characters: string
   family: domain.HybridFontFamily
   style: string
   face: FontFace | undefined
+  regenerate?: (character: string) => void
+  regenerating?: boolean
 }) {
   const [filter, setFilter] = useState<Filter>('All')
   const direct = new Map((family.styles.find(variant => variant.style === style)?.glyphs ?? []).map(glyph => [glyph.character, glyph.source]))
@@ -48,6 +50,9 @@ export function GlyphMatrix({ characters, family, style, face }: {
           fontFamily: face.family, fontWeight: face.weight, fontStyle: face.style,
         } : undefined}>{character}</span>
         <small>{source}</small>
+        {regenerate && (!direct.has(character) || source === 'AI') &&
+          <button className="control icon-button" type="button" disabled={regenerating}
+            aria-label={`Regenerate ${character} with AI`} title="Regenerate with AI" onClick={() => regenerate(character)}>↻</button>}
       </li>
     })}</ul>
     {repertoire.length === 0 && <p>No characters match this filter.</p>}

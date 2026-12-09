@@ -5,6 +5,7 @@ import (
 	"log"
 	"sync"
 
+	"Folio_V2/internal/ai"
 	"Folio_V2/internal/domain"
 	"Folio_V2/internal/pdf"
 	"Folio_V2/internal/storage"
@@ -15,6 +16,7 @@ type App struct {
 	ready    chan struct{}
 	lifetime context.Context
 	pdf      *pdf.Service
+	ai       *ai.Service
 	mu       sync.Mutex
 	store    *storage.Store
 	settings domain.StudioPreferences
@@ -26,7 +28,7 @@ func New(renderer pdf.PageRenderer) (*App, func(context.Context), func(context.C
 	lifetime, cancel := context.WithCancel(context.Background())
 	app := &App{
 		ready: make(chan struct{}), lifetime: lifetime, pdf: pdf.NewService(renderer),
-		store: storage.New(""), settings: domain.DefaultPreferences(),
+		store: storage.New(""), settings: domain.DefaultPreferences(), ai: ai.NewService(""),
 	}
 	app.lifetime = pdf.WithFontLibrary(app.lifetime, app.store.LoadFonts)
 	startup := func(ctx context.Context) {

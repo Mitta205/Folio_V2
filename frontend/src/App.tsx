@@ -9,6 +9,7 @@ import { OverlayLayerStyles } from './components/canvas/OverlayLayer'
 import { reflowBlock, TextBlockLayer, TextLayerStyles } from './components/canvas/TextBlockLayer'
 import type { EditTool, TextAction } from './components/canvas/TextBlockLayer'
 import { RightDock } from './components/inspector/RightDock'
+import { AssistantPanel } from './components/inspector/AssistantPanel'
 import { OverlayFormatPanel } from './components/inspector/OverlayFormatPanel'
 import { withTextColor } from './components/inspector/TextFormatPanel'
 import type { ColorTarget } from './components/inspector/TextFormatPanel'
@@ -29,7 +30,6 @@ import { useSettings } from './hooks/useSettings'
 import { useTextPages } from './hooks/useTextPages'
 import { useViewportZoom } from './hooks/useViewportZoom'
 import './styles/tokens.css'
-
 export default function App() {
   const [preferences, setPreferences] = useState<domain.StudioPreferences | null>(null)
   const [samples, setSamples] = useState<domain.SampleDescriptor[]>([])
@@ -53,6 +53,7 @@ export default function App() {
   const [selection, setSelection] = useState('')
   const [find, setFind] = useState(0)
   const [marks, setMarks] = useState<FindMarks>({ keys: new Set() })
+  const [assistantMark, setAssistantMark] = useState('')
   const [picker, setPicker] = useState<ColorTarget>()
   const [sampled, setSampled] = useState('')
   const [recent, setRecent] = useState<string[]>([])
@@ -61,7 +62,6 @@ export default function App() {
   const pickCommit = useRef(false)
   const selected = text.pages.flat().find(block => textKey(block) === selection)
   const fonts = useMemo(() => [...new Set(text.original?.flat().map(block => block.style.font))], [text.original])
-
   useEffect(() => {
     if (booted.current) return
     booted.current = true
@@ -84,14 +84,12 @@ export default function App() {
       return examples.length ? OpenSample(examples[0].id) : null
     }, true)
   }, [run, refreshDrafts, report, setSettings])
-
   useLayoutEffect(() => {
     if (zoomStarted.current || !preferences || !preview || mode !== 'edit') return
     zoomStarted.current = true
     if (preferences.startupZoom === 'fit') fitWidth(preview.pages[0].widthPt)
     else changeZoom(Number(preferences.startupZoom) / 100)
   }, [changeZoom, fitWidth, mode, preferences, preview])
-
   useLayoutEffect(() => {
     if (!jump || !stageMode) return
     const sheet = viewport.current?.querySelector('.page-stack')?.children[jump.index]
@@ -113,7 +111,6 @@ export default function App() {
   const toggleHistory = () => {
     if (preferences) changePreferences(domain.StudioPreferences.createFrom({ ...preferences, showHistory: !preferences.showHistory }))
   }
-
   useEffect(() => {
     setTextPreview(undefined); setPicker(undefined); setSampled('')
     pickCommit.current = false; ++pickRequest.current
@@ -143,8 +140,10 @@ export default function App() {
       if (commit && request === pickRequest.current) { pickCommit.current = false; report(reason) }
     })
   }
-  const navigateFind = useCallback((key: string) => {
-    viewport.current?.querySelector(`[data-text-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  const navigateFind = useCallback((key: string, focus = false) => {
+    const target = viewport.current?.querySelector<HTMLElement>(`[data-text-key="${CSS.escape(key)}"]`)
+    target?.scrollIntoView({ block: 'center', inline: 'nearest' })
+    if (focus) requestAnimationFrame(() => target?.focus({ preventScroll: true }))
   }, [viewport])
   const showFind = () => {
     if (!document || overlay.modal) return false
@@ -180,7 +179,6 @@ export default function App() {
       return true
     },
   })
-
   const pageControls = document ? { document, busy, show: showPage, edit: workspace.editPages } : null
   return (
     <div className="studio-shell" style={stageMode ? undefined : { gridTemplateRows: '48px 0 minmax(0, 1fr)' }}>
@@ -235,7 +233,7 @@ export default function App() {
             <TextBlockLayer key={mode === 'edit' ? 'text-edit' : 'text-view'} pageID={document.pageIds[index]} zoom={zoom}
               tool={mode === 'edit' ? tool : 'pan'}
               blocks={text.pages[index] ?? []} original={text.original?.[index] ?? []} selected={selection} busy={busy}
-              marks={marks} colorPreview={textPreview} picking={!!picker} onSelect={setSelection} onApply={applyText}
+              marks={assistantMark ? { ...marks, active: assistantMark } : marks} colorPreview={textPreview} picking={!!picker} onSelect={setSelection} onApply={applyText}
               onPick={({ x, y }, commit) => pick(index, x, y, commit)} />
             {overlay.render(index, zoom, mode === 'annotate' || mode === 'insert')}
           </>} />
@@ -255,7 +253,9 @@ export default function App() {
         {formatOpen && document && mode === 'edit' && <RightDock selected={selected} page={preview?.pages[page - 1]} blockCount={text.pages[page - 1]?.length ?? 0}
           busy={busy} originalFonts={fonts} installedFonts={studioFonts.installed} recommendedFonts={studioFonts.recommended} recent={recent} onClose={() => setFormatOpen(false)}
           onChange={updateStyle} onPreview={block => setTextPreview(reflowBlock(block))} onColor={changeColor}
-          onPick={target => { setSampled(''); setPicker(target) }} />}
+          onPick={target => { setSampled(''); setPicker(target) }} assistant={<AssistantPanel key={preview?.id} document={document}
+            page={page} pages={text.pages} selected={selected} pageReady={!!text.original?.[page - 1]} complete={text.complete}
+            run={run} busy={busy} reviewer={preferences?.reviewerName} highlight={setAssistantMark} focus={key => { setTool('edit'); setSelection(key); navigateFind(key, true) }} />} />}
         {formatOpen && stageMode && stageMode !== 'edit' && <OverlayFormatPanel {...overlay} close={() => setFormatOpen(false)}
           busy={busy} preview={overlay.setPreview} change={overlay.changeStyle} />}
       </div>

@@ -3,13 +3,21 @@
 import {domain} from '../models';
 import {storage} from '../models';
 
+export function ApplyAssistantEdits(arg1:string,arg2:string,arg3:Array<domain.AssistantEdit>):Promise<domain.DocumentView>;
+
 export function ApplyOverlays(arg1:string,arg2:string,arg3:string,arg4:Array<domain.Overlay>,arg5:Array<string>):Promise<domain.DocumentView>;
 
 export function ApplyText(arg1:string,arg2:string,arg3:string,arg4:Array<domain.TextBlock>):Promise<domain.DocumentView>;
 
+export function AskAssistant(arg1:domain.AssistantRequest,arg2:Array<domain.AssistantBlock>):Promise<domain.AssistantResult>;
+
+export function BeginGlyphSynthesis():Promise<string>;
+
 export function CancelRender(arg1:string,arg2:number,arg3:number):Promise<void>;
 
 export function ChoosePDF():Promise<string>;
+
+export function ConnectOpenRouter():Promise<domain.OpenRouterStatus>;
 
 export function DefaultPreferences():Promise<domain.StudioPreferences>;
 
@@ -20,6 +28,8 @@ export function DeleteDraft(arg1:string):Promise<void>;
 export function DeleteSignature(arg1:string):Promise<void>;
 
 export function DeriveRegularFont(arg1:domain.HybridFontFamily):Promise<domain.HybridFontFamily>;
+
+export function DisconnectOpenRouter():Promise<domain.OpenRouterStatus>;
 
 export function DownloadHybridFont(arg1:domain.HybridFontFamily,arg2:string,arg3:number,arg4:boolean):Promise<boolean>;
 
@@ -53,6 +63,10 @@ export function OpenFontDemo():Promise<domain.DocumentView>;
 
 export function OpenPDF(arg1:string):Promise<domain.DocumentView>;
 
+export function OpenRouterModels():Promise<Array<domain.AIModel>>;
+
+export function OpenRouterStatus():Promise<domain.OpenRouterStatus>;
+
 export function OpenSample(arg1:string):Promise<domain.DocumentView>;
 
 export function PageAction(arg1:string,arg2:string,arg3:Array<string>):Promise<domain.DocumentView>;
@@ -78,6 +92,12 @@ export function SaveDraft(arg1:string):Promise<void>;
 export function SaveHybridFont(arg1:domain.HybridFontFamily,arg2:number,arg3:Array<string>):Promise<void>;
 
 export function SaveSignature(arg1:string):Promise<domain.Signature>;
+
+export function SetOpenRouterModel(arg1:string):Promise<void>;
+
+export function StopGlyphSynthesis(arg1:string):Promise<void>;
+
+export function SynthesizeGlyphBatch(arg1:string,arg2:domain.GlyphSynthesisRequest,arg3:domain.HybridFontFamily):Promise<Array<domain.RetrievedGlyph>>;
 
 export function TextPage(arg1:string,arg2:string,arg3:number):Promise<Array<domain.TextBlock>>;
 

@@ -1,74 +1,40 @@
 export namespace domain {
 	
-	export class PointPt {
-	    x: number;
-	    y: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new PointPt(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.x = source["x"];
-	        this.y = source["y"];
-	    }
-	}
-	export class Overlay {
+	export class AIModel {
 	    id: string;
-	    pageId: string;
-	    kind: string;
-	    rect: RectPt;
-	    angle: number;
-	    points: PointPt[];
-	    color: string;
-	    fill: string;
-	    width: number;
-	    opacity: number;
-	    text: string;
-	    author: string;
-	    resolved: boolean;
-	    asset: string;
+	    name: string;
+	    contextLength: number;
+	    inputPrice: number;
+	    outputPrice: number;
 	
 	    static createFrom(source: any = {}) {
-	        return new Overlay(source);
+	        return new AIModel(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
-	        this.pageId = source["pageId"];
-	        this.kind = source["kind"];
-	        this.rect = this.convertValues(source["rect"], RectPt);
-	        this.angle = source["angle"];
-	        this.points = this.convertValues(source["points"], PointPt);
-	        this.color = source["color"];
-	        this.fill = source["fill"];
-	        this.width = source["width"];
-	        this.opacity = source["opacity"];
-	        this.text = source["text"];
-	        this.author = source["author"];
-	        this.resolved = source["resolved"];
-	        this.asset = source["asset"];
+	        this.name = source["name"];
+	        this.contextLength = source["contextLength"];
+	        this.inputPrice = source["inputPrice"];
+	        this.outputPrice = source["outputPrice"];
+	    }
+	}
+	export class AssistantBlock {
+	    blockId: string;
+	    page: number;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AssistantBlock(source);
 	    }
 	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.blockId = source["blockId"];
+	        this.page = source["page"];
+	        this.text = source["text"];
+	    }
 	}
 	export class TextStyle {
 	    font: string;
@@ -152,6 +118,174 @@ export namespace domain {
 	        this.background = source["background"];
 	        this.backgroundMode = source["backgroundMode"];
 	        this.backgroundCustom = source["backgroundCustom"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AssistantEdit {
+	    before: string;
+	    block: TextBlock;
+	
+	    static createFrom(source: any = {}) {
+	        return new AssistantEdit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.before = source["before"];
+	        this.block = this.convertValues(source["block"], TextBlock);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AssistantRequest {
+	    model: string;
+	    mode: string;
+	    prompt: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AssistantRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model = source["model"];
+	        this.mode = source["mode"];
+	        this.prompt = source["prompt"];
+	    }
+	}
+	export class EditProposal {
+	    blockId: string;
+	    before: string;
+	    after: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EditProposal(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.blockId = source["blockId"];
+	        this.before = source["before"];
+	        this.after = source["after"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class AssistantResult {
+	    summary: string;
+	    edits: EditProposal[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AssistantResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.summary = source["summary"];
+	        this.edits = this.convertValues(source["edits"], EditProposal);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PointPt {
+	    x: number;
+	    y: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PointPt(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	    }
+	}
+	export class Overlay {
+	    id: string;
+	    pageId: string;
+	    kind: string;
+	    rect: RectPt;
+	    angle: number;
+	    points: PointPt[];
+	    color: string;
+	    fill: string;
+	    width: number;
+	    opacity: number;
+	    text: string;
+	    author: string;
+	    resolved: boolean;
+	    asset: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Overlay(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.pageId = source["pageId"];
+	        this.kind = source["kind"];
+	        this.rect = this.convertValues(source["rect"], RectPt);
+	        this.angle = source["angle"];
+	        this.points = this.convertValues(source["points"], PointPt);
+	        this.color = source["color"];
+	        this.fill = source["fill"];
+	        this.width = source["width"];
+	        this.opacity = source["opacity"];
+	        this.text = source["text"];
+	        this.author = source["author"];
+	        this.resolved = source["resolved"];
+	        this.asset = source["asset"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -328,6 +462,7 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
 	export class FontAuditEntry {
 	    family: string;
 	    names: string[];
@@ -420,6 +555,24 @@ export namespace domain {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.x = source["x"];
 	        this.y = source["y"];
+	    }
+	}
+	export class GlyphSynthesisRequest {
+	    model: string;
+	    family: string;
+	    style: string;
+	    characters: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new GlyphSynthesisRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model = source["model"];
+	        this.family = source["family"];
+	        this.style = source["style"];
+	        this.characters = source["characters"];
 	    }
 	}
 	
@@ -525,6 +678,24 @@ export namespace domain {
 		    }
 		    return a;
 		}
+	}
+	export class OpenRouterStatus {
+	    source: string;
+	    callbackUrl: string;
+	    error: string;
+	    defaultModel: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OpenRouterStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.source = source["source"];
+	        this.callbackUrl = source["callbackUrl"];
+	        this.error = source["error"];
+	        this.defaultModel = source["defaultModel"];
+	    }
 	}
 	
 	

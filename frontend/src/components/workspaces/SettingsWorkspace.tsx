@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
+import { useState } from 'react'
+import { SetOpenRouterModel } from '../../../wailsjs/go/app/App'
 import { domain } from '../../../wailsjs/go/models'
 import { accents, densities, themes } from '../../hooks/useSettings'
+import { errorMessage } from '../../services/bridge'
+import { AIModelPicker, OpenRouterConnection, useOpenRouter } from '../inspector/AssistantPanel'
 
 type Props = {
   settings: domain.StudioPreferences
@@ -28,6 +32,24 @@ function SettingCheck({ label, checked, change }: { label: string; checked: bool
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return <fieldset><legend>{title}</legend>{children}</fieldset>
+}
+
+function OpenRouterSettings() {
+  const router = useOpenRouter()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const chooseModel = async (model: string) => {
+    setSaving(true); setError('')
+    try { await SetOpenRouterModel(model); await router.refresh() }
+    catch (reason) { setError(errorMessage(reason)) }
+    finally { setSaving(false) }
+  }
+  return <Card title="OpenRouter API Connection">
+    <OpenRouterConnection router={router} showStatus />
+    {router.status && <AIModelPicker label="Default AI model" value={router.status.defaultModel}
+      disabled={saving} onChange={model => void chooseModel(model)} />}
+    {error && <span role="alert">{error}</span>}
+  </Card>
 }
 
 export function SettingsWorkspace({ settings, drafts, busy, change, reset, back }: Props) {
@@ -90,6 +112,7 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
                 if (name !== settings.reviewerName) set('reviewerName', name)
               }} /></label>
           </Card>
+          <OpenRouterSettings />
           <Card title="Storage & Defaults">
             <div className="folio-setting-row">
               <span>{drafts} saved {drafts === 1 ? 'draft' : 'drafts'}</span>

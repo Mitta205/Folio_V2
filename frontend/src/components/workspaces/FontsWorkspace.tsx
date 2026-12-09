@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  DeriveRegularFont, DownloadHybridFont, DownloadStudioFont, ExtractFontGlyphs, FontCharacters,
-  PreviewHybridFont, ReopenFontFamily, SaveHybridFont,
+  BeginGlyphSynthesis, DeriveRegularFont, DownloadHybridFont, DownloadStudioFont, ExtractFontGlyphs, FontCharacters,
+  PreviewHybridFont, ReopenFontFamily, SaveHybridFont, StopGlyphSynthesis, SynthesizeGlyphBatch,
 } from '../../../wailsjs/go/app/App'
-import type { domain } from '../../../wailsjs/go/models'
+import { domain } from '../../../wailsjs/go/models'
+import { EventsOn } from '../../../wailsjs/runtime/runtime'
+import { AIModelPicker, OpenRouterConnection, useOpenRouter } from '../inspector/AssistantPanel'
 import { studioFontFace } from '../rail/FontsTab'
 import type { StudioFonts } from '../rail/FontsTab'
 import { GlyphMatrix } from './GlyphMatrix'
@@ -80,11 +82,22 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
   const locked = useRef(false)
   const installed = studio.library.filter(asset => asset.font.family === family)
   const originalFace = installed.find(asset => asset.font.style === style)
-  const installedPreview = stored ? originalFace : undefined
+  const [glyphModel, setGlyphModel] = useState('')
+  const [synthesized, setSynthesized] = useState(false)
+  const [progress, setProgress] = useState<{ finished: number; total: number }>()
+  const glyphJob = useRef<{ id: string; stopped: boolean } | undefined>(undefined)
+  const router = useOpenRouter()
+  const installedPreview = stored && !synthesized ? originalFace : undefined
+  const stop = () => {
+    const job = glyphJob.current
+    if (!job) return
+    job.stopped = true
+    if (job.id) void StopGlyphSynthesis(job.id).catch(report)
+  }
   useEffect(() => {
     active.current = true
-    return () => { active.current = false }
-  }, [])
+    return () => { active.current = false; stop() }
+  }, [report])
   useEffect(() => {
     let current = true
     void FontCharacters().then(value => { if (current) setCharacters(value) }).catch(report)
@@ -125,13 +138,57 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
   const selectedVariant = extracted?.styles.find(variant => variant.style === style)
   const ready = !!extracted?.styles.some(variant => variant.glyphs?.length)
   const lockedUI = pending || studio.pending
+  const known = new Set(extracted?.styles.flatMap(variant => variant.glyphs.map(glyph => glyph.character)))
+  const missing = [...characters].filter(character => !known.has(character))
+  const synthesize = (requested: string[]) => void run('', async () => {
+    const model = glyphModel || router.status?.defaultModel
+    if (!extracted || !requested.length || !model) return false
+    const job = { id: '', stopped: false }
+    glyphJob.current = job
+    setProgress({ finished: 0, total: requested.length })
+    let updated = extracted
+    let generated = 0
+    let unsubscribe: (() => void) | undefined
+    try {
+      job.id = await BeginGlyphSynthesis()
+      unsubscribe = EventsOn(`folio:glyph-progress:${job.id}`, (count: unknown) => {
+        if (typeof count === 'number' && !job.stopped) setProgress(current => current &&
+          { ...current, finished: Math.min(current.total, current.finished + count) })
+      })
+      for (let i = 0; i < requested.length && !job.stopped; i += 14) {
+        const batch = requested.slice(i, i + 14)
+        const request = domain.GlyphSynthesisRequest.createFrom({ model, family, style, characters: batch })
+        const glyphs = await SynthesizeGlyphBatch(job.id, request, extracted)
+        if (job.stopped || !active.current) break
+        if (glyphs.length) {
+          updated = withAIGlyphs(updated, style, glyphs)
+          setExtracted(updated)
+          setSynthesized(true)
+          generated += glyphs.length
+        }
+      }
+    } catch (reason) {
+      if (!job.stopped) {
+        void router.refresh()
+        throw reason
+      }
+    } finally {
+      unsubscribe?.()
+      glyphJob.current = undefined
+      if (active.current) setProgress(undefined)
+      if (job.id) await StopGlyphSynthesis(job.id)
+    }
+    if (active.current) setNotice(job.stopped ? `Stopped. ${generated} glyphs generated.`
+      : `${generated} of ${requested.length} requested glyphs generated.`)
+    return false
+  })
   return <section className="forge-content" aria-label={family}>
     <div className="forge-title"><h3>{family}</h3>
       {entry && <p>{entry.names.join(' · ')} · {entry.blocks} blocks</p>}</div>
     <div className="forge-actions" aria-label="Font styles">
       {styles.map(value => {
         const variant = extracted?.styles.find(item => item.style === value)
-        return <button key={value} className="control" aria-pressed={style === value} onClick={() => setStyle(value)}>
+        return <button key={value} className="control" disabled={!!progress} aria-pressed={style === value} onClick={() => setStyle(value)}>
           {value}{variant ? ` · ${variant.glyphs.length} glyphs` : ''}
         </button>
       })}
@@ -155,11 +212,17 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
           : extracted ? DownloadHybridFont(extracted, style, thickness, false) : Promise.resolve(false)
       )}>{stored && thickness === 0 && installedPreview?.font.format === 'ttf' ? 'Download .TTF' : 'Download .OTF'}</button>
       <button className="control" disabled={lockedUI || !ready && !stored} onClick={() => void run('Font family downloaded', () =>
-        stored && thickness === 0 ? DownloadStudioFont(family, '')
+        stored && thickness === 0 && !synthesized ? DownloadStudioFont(family, '')
           : extracted ? DownloadHybridFont(extracted, style, thickness, true) : Promise.resolve(false)
       )}>Download Family</button>
     </div>
-    {pending && <p role="status">Working…</p>}
+    {ready && (router.status?.source ? <div className="forge-actions" aria-label="AI glyph synthesis">
+      <AIModelPicker label="Glyph model" value={glyphModel || router.status.defaultModel} disabled={lockedUI} onChange={setGlyphModel} />
+      <button className="control" disabled={lockedUI || !missing.length} onClick={() => synthesize(missing)}>Synthesize Missing with AI</button>
+      {progress && <><progress aria-label="Glyph synthesis progress" value={progress.finished} max={progress.total} />
+        <button className="control" onClick={stop}>Stop</button></>}
+    </div> : <OpenRouterConnection router={router} description="Connect OpenRouter to fill missing glyphs." />)}
+    {pending && !progress && <p role="status">Working…</p>}
     {notice && !pending && <p role="status">{notice}</p>}
     {!ready && !pending && extracted && <p>No recoverable outlines were found for this font.</p>}
     {(ready || installedPreview) && <section className="forge-tester" aria-label="Type Tester">
@@ -172,8 +235,17 @@ function ForgeFamily({ studio, family, preview, stored, report, entry }: {
       <textarea aria-label="Type Tester text" value={sample} onChange={event => setSample(event.target.value)}
         style={{ fontSize: size, fontFamily: face?.family, fontWeight: face?.weight, fontStyle: face?.style }} />
     </section>}
-    {extracted && <GlyphMatrix {...{ characters, style, face }} family={extracted} />}
+    {extracted && <GlyphMatrix {...{ characters, style, face }} family={extracted} regenerating={lockedUI}
+      regenerate={ready && router.status?.source ? character => synthesize([character]) : undefined} />}
   </section>
+}
+
+function withAIGlyphs(family: domain.HybridFontFamily, style: string, generated: domain.RetrievedGlyph[]) {
+  const current = family.styles.find(variant => variant.style === style)
+  const replacements = new Set(generated.map(glyph => glyph.character))
+  const variant = domain.StyleVariant.createFrom({ style, stem: current?.stem ?? 0,
+    glyphs: [...(current?.glyphs ?? []).filter(glyph => !replacements.has(glyph.character)), ...generated] })
+  return domain.HybridFontFamily.createFrom({ ...family, styles: [...family.styles.filter(item => item.style !== style), variant] })
 }
 
 function ForgeStyles() {
@@ -197,7 +269,7 @@ function ForgeStyles() {
     .forge-tester { display: grid; gap: 8px; max-width: 100%; padding: 14px; background: var(--color-surface);
       border: 1px solid var(--color-border-hairline); border-radius: 8px; }
     .forge-tester label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-    .forge-tester input { accent-color: var(--color-accent); }
+    .forge-tester input, .folio-forge progress { accent-color: var(--color-accent); }
     .forge-tester textarea { width: 100%; min-height: 120px; resize: vertical; padding: 8px;
       color: var(--color-ink); background: var(--color-surface-subtle); border: 1px solid var(--color-border-hairline); border-radius: 6px; }
   `}</style>

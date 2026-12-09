@@ -1,4 +1,5 @@
-import type { ComponentProps } from 'react'
+import { useState } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import type { domain } from '../../../wailsjs/go/models'
 import { TextFormatPanel } from './TextFormatPanel'
 
@@ -8,9 +9,11 @@ type Props = Omit<ComponentProps<typeof TextFormatPanel>, 'block'> & {
   blockCount: number
   busy: boolean
   onClose: () => void
+  assistant: ReactNode
 }
 
-export function RightDock({ selected, page, blockCount, busy, onClose, ...format }: Props) {
+export function RightDock({ selected, page, blockCount, busy, onClose, assistant, ...format }: Props) {
+  const [tab, setTab] = useState<'Format' | 'Assistant'>('Format')
   return <aside className="folio-format" aria-label="Format inspector">
     <style>{`
       .folio-format { min-height: 0; width: clamp(204px, 22vw, 276px); overflow: auto; color: var(--color-ink);
@@ -47,14 +50,18 @@ export function RightDock({ selected, page, blockCount, busy, onClose, ...format
       .folio-rgb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
       .folio-format-fields .folio-hex-input { font: 12px var(--font-mono); }
     `}</style>
-    <div className="folio-format-head"><h2>Format</h2>
+    <div className="folio-format-head"><div className="folio-format-buttons" role="group" aria-label="Inspector tab">
+      {(['Format', 'Assistant'] as const).map(item => <button key={item} className="control" aria-pressed={tab === item}
+        onClick={() => setTab(item)}>{item}</button>)}
+    </div>
       <button className="control icon-button" aria-label="Hide format inspector" onClick={onClose}>×</button></div>
-    {selected
+    <div hidden={tab !== 'Format'}>{selected
       ? <fieldset disabled={busy}><TextFormatPanel key={`${selected.pageId}/${selected.id}`} block={selected} {...format} /></fieldset>
       : <div className="folio-format-summary">
         {page && <p>Page {page.index + 1} · {Math.round(page.widthPt)} × {Math.round(page.heightPt)} pt<br />
           {blockCount} text {blockCount === 1 ? 'block' : 'blocks'}</p>}
         <p>Select a text block to change its format.</p>
-      </div>}
+      </div>}</div>
+    <div hidden={tab !== 'Assistant'}>{assistant}</div>
   </aside>
 }
