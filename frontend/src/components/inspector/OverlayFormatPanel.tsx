@@ -1,7 +1,7 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
-import { domain } from '../../../wailsjs/go/models'
-import { NoteFields, noteColors } from '../rail/NotesTab'
+import { domain } from '../../services/bridge'
+import { NoteFields, noteColors } from '../panels/NotesPanel'
 
 export type OverlayTool = 'select' | 'highlight' | 'underline' | 'strike' | 'note' | 'pen' | 'marker' | 'pencil' | 'eraser'
   | 'signature' | 'image' | 'rectangle' | 'rounded' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'freehand'
@@ -65,9 +65,9 @@ function ColorInput({ label, value, preview, commit }: {
     onInput={event => preview(event.currentTarget.value)} /></label>
 }
 
-export function OverlayFormatPanel({ tool, style, selected, radius, setRadius, close, preview, change, remove, busy }: {
+export function OverlayFormatPanel({ tool, style, selected, radius, setRadius, preview, change, remove, busy }: {
   tool: OverlayTool; style: OverlayStyle; selected?: domain.Overlay; radius: number; setRadius: (value: number) => void
-  close: () => void; preview: (overlay: domain.Overlay) => void
+  preview: (overlay: domain.Overlay) => void
   change: (patch: Partial<domain.Overlay>) => void; remove: () => void; busy: boolean
 }) {
   const t = useTranslation()
@@ -81,11 +81,7 @@ export function OverlayFormatPanel({ tool, style, selected, radius, setRadius, c
   const widthRange = kind === 'marker' ? [4, 28, 1] : kind === 'pencil' ? [0.5, 4, 0.5] : [0.5, 24, 0.5]
   return <aside className="folio-overlay-format" aria-label={t("Annotation format", "Annotatieopmaak")}>
     <style>{`
-      .folio-overlay-format { width: clamp(204px, 22vw, 276px); min-height: 0; overflow: auto;
-        background: var(--color-surface); border-inline-start: 1px solid var(--color-border-hairline); }
-      .folio-overlay-format header { display: flex; align-items: center; justify-content: space-between;
-        padding: 8px 12px; background: var(--color-surface-subtle); border-bottom: 1px solid var(--color-border-hairline); }
-      .folio-overlay-format h2 { font: 700 13px var(--font-display); margin: 0; }
+      .folio-overlay-format { min-height: 0; background: var(--color-surface); }
       .folio-overlay-format fieldset { display: grid; gap: 12px; margin: 0; padding: 12px; border: 0; min-width: 0; }
       .folio-overlay-format label { display: grid; grid-template-columns: 1fr auto; gap: 5px; align-items: center; }
       .folio-overlay-format input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--color-accent); }
@@ -96,9 +92,11 @@ export function OverlayFormatPanel({ tool, style, selected, radius, setRadius, c
       .folio-note-colors button { width: 22px; min-height: 22px; padding: 0; border-radius: 50%; }
       .folio-note-colors button[aria-pressed=true] { outline: 2px solid var(--color-accent); outline-offset: 2px; }
     `}</style>
-    <header><h2>{t("Format", "Opmaak")}</h2><button className="control icon-button" aria-label={t("Hide format inspector", "Opmaakpaneel verbergen")} onClick={close}>×</button></header>
     <fieldset disabled={busy} key={selected?.id ?? tool}>
       <strong>{title}</strong>
+      {selected && imageKind(kind) && <div className="folio-image-geometry">
+        <span>{Math.round(selected.rect.w)} × {Math.round(selected.rect.h)} pt</span><span>{Math.round(selected.angle)}°</span>
+      </div>}
       {kind === 'eraser' && <Slider label={t("Eraser radius", "Gumradius")} value={radius} min={6} max={40} step={1} preview={setRadius} commit={setRadius} />}
       {selected && kind === 'note' && <NoteFields note={selected} change={change} remove={remove} />}
       {!selected && kind === 'note' && <div className="folio-note-colors" role="group" aria-label={t("New note color", "Kleur van nieuwe notitie")}>

@@ -1,6 +1,6 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { domain } from '../../../wailsjs/go/models'
+import { domain } from '../../services/bridge'
 
 export const textKey = (block: domain.TextBlock) => `${block.pageId}/${block.id}`
 

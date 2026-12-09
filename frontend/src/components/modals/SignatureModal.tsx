@@ -1,9 +1,12 @@
 import { useTranslation } from '../../hooks/useSettings'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { DeleteSignature, SaveSignature } from '../../../wailsjs/go/app/App'
-import type { domain } from '../../../wailsjs/go/models'
+import { DeleteSignature, SaveSignature } from '../../services/bridge'
+import type { domain } from '../../services/bridge'
 import { errorMessage } from '../../services/bridge'
+import { Tabs } from 'radix-ui'
+import { StudioDialog } from '../ui/dialog'
+import { Button } from '../ui/button'
 
 const inkColors = [['Ink Black', '#0F172A', 'Inktzwart'], ['Formal Navy', '#1E3A8A', 'Marineblauw'], ['Cobalt Blue', '#1D4ED8', 'Kobaltblauw']] as const
 const weights = [['Fine', 3, 'Dun'], ['Medium', 5, 'Gemiddeld'], ['Bold', 8, 'Dik']] as const
@@ -92,7 +95,6 @@ export function SignatureModal({ close, place, saved, removed }: {
 }) {
   const t = useTranslation()
   const fileInput = useRef<HTMLInputElement>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
   const pad = useRef<HTMLCanvasElement>(null)
   const drawing = useRef<{ x: number; y: number } | null>(null)
   const fileRequest = useRef(0)
@@ -105,12 +107,6 @@ export function SignatureModal({ close, place, saved, removed }: {
   const [upload, setUpload] = useState<Awaited<ReturnType<typeof readPlacementImage>>>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    const modal = dialog.current
-    modal?.showModal()
-    return () => modal?.close()
-  }, [])
 
   const draw = (event: PointerEvent<HTMLCanvasElement>, start: boolean) => {
     if (!event.isPrimary || (start && event.button !== 0) || (!start && !drawing.current)) return
@@ -165,28 +161,25 @@ export function SignatureModal({ close, place, saved, removed }: {
     } catch (reason) { if (fileRequest.current === request) setError(errorMessage(reason)) }
   }
 
-  return <dialog ref={dialog} className="folio-signature" aria-labelledby="signature-title" onCancel={event => {
-    event.preventDefault()
-    if (!busy) close()
-  }}>
+  return <StudioDialog open busy={busy} onOpenChange={open => { if (!open) close() }}
+    title={t('Signature Studio', 'Handtekeningenstudio')} className="folio-signature">
     <style>{`
       @import url("https://fonts.googleapis.com/css2?family=Caveat:wght@400&family=DM+Sans:wght@400&family=Playfair+Display:ital,wght@1,400&display=swap");
-      .folio-signature { box-sizing: border-box; position: fixed; inset: 0; margin: auto; width: min(540px, 94vw);
-        max-height: 94vh; overflow: auto; color: var(--color-ink); background: var(--color-surface);
-        border: 1px solid var(--color-border-hairline); padding: 18px; border-radius: 12px; box-shadow: var(--shadow-panel); }
-      .folio-signature::backdrop { background: color-mix(in srgb, var(--color-ink-muted) 50%, transparent); }
-      .folio-signature header, .folio-signature footer, .folio-signature nav, .folio-signature-options
+      .folio-dialog.folio-signature { width: min(540px, calc(100vw - 32px)); }
+      .folio-signature-body { overflow: auto; padding: 12px; scrollbar-color: var(--scroll-thumb) transparent; }
+      .folio-signature footer, .folio-signature-options
         { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-      .folio-signature header, .folio-signature footer { justify-content: space-between; }
-      .folio-signature h2, .folio-signature h3 { margin: 0; font-family: var(--font-display); }
-      .folio-signature fieldset { display: grid; gap: 10px; min-width: 0; border: 0; padding: 0; margin: 12px 0; }
+      .folio-signature footer { justify-content: flex-end; }
+      .folio-signature h3 { margin: 0; font-family: var(--font-display); }
+      .folio-signature fieldset { display: grid; gap: 10px; min-width: 0; border: 0; padding: 0; margin: 0 0 12px; }
+      .folio-signature [role="tabpanel"] { display: grid; gap: 8px; }
+      .folio-signature [role="tabpanel"][data-state="inactive"] { display: none; }
       .folio-signature .control[aria-pressed=true] { border-color: var(--color-accent);
         color: var(--color-accent-ink); background: var(--color-accent-tint); }
       .folio-signature canvas, .folio-signature-preview { display: block; width: 100%; max-height: 180px;
         background: color-mix(in srgb, var(--color-surface) 12%, var(--color-on-accent));
         border: 1px solid var(--color-border-hairline); border-radius: 5px;
         overflow: hidden; object-fit: contain; }
-      .folio-signature canvas[hidden] { display: none; }
       .folio-signature canvas { touch-action: none; cursor: crosshair; }
       .folio-signature-preview { min-height: 64px; padding: 8px; overflow-wrap: anywhere; }
       .folio-signature input, .folio-signature select { padding: 5px; border: 1px solid var(--color-border-hairline);
@@ -196,38 +189,41 @@ export function SignatureModal({ close, place, saved, removed }: {
       .folio-signature-list > div > :first-child { flex: 1; justify-content: start; }
       .folio-signature-list img { height: 32px; width: 95px; object-fit: contain;
         background: color-mix(in srgb, var(--color-surface) 12%, var(--color-on-accent)); border-radius: 3px; }
-      .folio-signature .folio-signature-primary { color: var(--color-on-accent); background: var(--color-accent); }
     `}</style>
-    <header><h2 id="signature-title">{t("Signature Studio", "Handtekeningenstudio")}</h2>
-      <button className="control icon-button" aria-label={t("Close Signature Studio", "Handtekeningenstudio sluiten")} disabled={busy} onClick={close}>×</button></header>
+    <div className="folio-signature-body">
     <fieldset disabled={busy}>
-      <nav aria-label={t("Signature methods", "Handtekeningmethoden")}>
-        {([['Draw', 'Tekenen'], ['Type', 'Typen'], ['Upload', 'Uploaden']] as const).map(([en, nl]) => <button key={en} className="control"
-          aria-pressed={tab === en} onClick={() => setTab(en)}>{t(en, nl)}</button>)}
-      </nav>
-      {tab !== 'Upload' && <div className="folio-signature-options" role="group" aria-label={t("Ink color", "Inktkleur")}>
+      <Tabs.Root value={tab} onValueChange={value => {
+        if (value === 'Draw' || value === 'Type' || value === 'Upload') setTab(value)
+      }} className="grid gap-2">
+        <Tabs.List className="folio-local-tabs" aria-label={t('Signature methods', 'Handtekeningmethoden')}>
+          {([['Draw', 'Tekenen'], ['Type', 'Typen'], ['Upload', 'Uploaden']] as const).map(([en, nl]) =>
+            <Tabs.Trigger key={en} value={en}>{t(en, nl)}</Tabs.Trigger>)}
+        </Tabs.List>
+        {tab !== 'Upload' && <div className="folio-signature-options" role="group" aria-label={t("Ink color", "Inktkleur")}>
         {inkColors.map(([en, color, nl]) => <button key={color} className="control" aria-pressed={ink === color} onClick={() => setInk(color)}>
           <span aria-hidden="true" style={{ color }}>●</span> {t(en, nl)}</button>)}
       </div>}
-      {tab === 'Draw' && <div className="folio-signature-options" role="group" aria-label={t("Pen thickness", "Pendikte")}>
+      <Tabs.Content value="Draw" forceMount>
+      <div className="folio-signature-options" role="group" aria-label={t("Pen thickness", "Pendikte")}>
         {weights.map(([en, size, nl]) => <button key={size} className="control" aria-pressed={weight === size} onClick={() => setWeight(size)}>{t(en, nl)}</button>)}
         <button className="control" disabled={!hasInk} onClick={() => {
           const canvas = pad.current
           if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
           setHasInk(false)
         }}>{t("Clear pad", "Tekenveld wissen")}</button>
-      </div>}
-      <canvas ref={pad} width={960} height={300} hidden={tab !== 'Draw'} aria-label={t("Signature drawing pad", "Tekenveld voor handtekening")}
+      </div>
+      <canvas ref={pad} width={960} height={300} aria-label={t("Signature drawing pad", "Tekenveld voor handtekening")}
         onPointerDown={event => draw(event, true)} onPointerMove={event => draw(event, false)}
         onLostPointerCapture={() => { drawing.current = null }} />
-      {tab === 'Type' && <>
+      </Tabs.Content>
+      <Tabs.Content value="Type">
         <input aria-label={t("Signature name", "Naam voor de handtekening")} placeholder={t("Type your name", "Typ je naam")} maxLength={70} value={name} onChange={event => setName(event.target.value)} />
         <select aria-label={t("Signature typeface", "Lettertype voor handtekening")} value={face} onChange={event => setFace(Number(event.target.value))}>
           {typefaces.map(([en, , , nl], index) => <option value={index} key={en}>{t(en, nl)}</option>)}
         </select>
         <div className="folio-signature-preview" style={{ font: `${typefaces[face][2]} 36px ${typefaces[face][1]}`, color: ink }}>{name}</div>
-      </>}
-      {tab === 'Upload' && <>
+      </Tabs.Content>
+      <Tabs.Content value="Upload">
         <button className="control" type="button" onClick={() => fileInput.current?.click()}>{t('Choose Signature Image', 'Kies een handtekeningafbeelding')}</button>
         <input ref={fileInput} hidden type="file" accept={imageTypes} onChange={event => {
           const file = event.target.files?.[0]
@@ -235,7 +231,8 @@ export function SignatureModal({ close, place, saved, removed }: {
           event.target.value = ''
         }} />
         {upload && <img className="folio-signature-preview" alt={t('Uploaded signature', 'Geüploade handtekening')} src={upload.url} />}
-      </>}
+      </Tabs.Content>
+      </Tabs.Root>
       {saved.length > 0 && <><h3>{t("Saved Signatures", "Opgeslagen handtekeningen")}</h3><div className="folio-signature-list">
         {saved.map((signature, index) => <div key={signature.id}>
           <button className="control" title={t("Place saved signature", "Opgeslagen handtekening plaatsen")} onClick={() => place(signature)}>
@@ -246,9 +243,10 @@ export function SignatureModal({ close, place, saved, removed }: {
       </div></>}
       {error && <span role="alert" style={{ color: 'var(--color-danger)' }}>{error}</span>}
     </fieldset>
-    <footer><button className="control" disabled={busy} onClick={close}>{t("Cancel", "Annuleren")}</button>
-      <button className="control folio-signature-primary" disabled={busy || (tab === 'Draw' ? !hasInk : tab === 'Type' ? !name.trim() : !upload)}
-        onClick={() => void save()}>{busy ? t('Working…', 'Bezig…') : t('Save & Place Signature', 'Handtekening opslaan en plaatsen')}</button>
+    <footer><Button variant="ghost" disabled={busy} onClick={close}>{t("Cancel", "Annuleren")}</Button>
+      <Button variant="primary" disabled={busy || (tab === 'Draw' ? !hasInk : tab === 'Type' ? !name.trim() : !upload)}
+        onClick={() => void save()}>{busy ? t('Working…', 'Bezig…') : t('Save & Place Signature', 'Handtekening opslaan en plaatsen')}</Button>
     </footer>
-  </dialog>
+    </div>
+  </StudioDialog>
 }

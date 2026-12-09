@@ -1,8 +1,12 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useState } from 'react'
-import { domain } from '../../../wailsjs/go/models'
+import { domain } from '../../services/bridge'
 import { ColorWheelPicker } from './ColorWheelPicker'
-import { prepareFontChoice } from '../rail/FontsTab'
+import { prepareFontChoice } from '../panels/FontsPanel'
+import { Accordion } from 'radix-ui'
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ChevronDown } from 'lucide-react'
+import { IconButton } from '../ui/button'
+import { StudioSlider } from '../ui/slider'
 
 export type ColorTarget = 'ink' | 'background'
 type Props = {
@@ -19,7 +23,10 @@ type Props = {
 
 const styleButtons = [['bold', 'B', 'V', 'Bold', 'Vet'], ['italic', 'I', 'C', 'Italic', 'Cursief'],
   ['underline', 'U', 'O', 'Underline', 'Onderstrepen'], ['strike', 'S', 'D', 'Strikethrough', 'Doorhalen']] as const
-const alignments = [['left', 'Left', 'Links'], ['center', 'Center', 'Centreren'], ['right', 'Right', 'Rechts'], ['justify', 'Justify', 'Uitvullen']]
+const alignments = [
+  ['left', 'Left', 'Links', AlignLeft], ['center', 'Center', 'Centreren', AlignCenter],
+  ['right', 'Right', 'Rechts', AlignRight], ['justify', 'Justify', 'Uitvullen', AlignJustify],
+] as const
 const limit = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 export function withTextColor(block: domain.TextBlock, target: ColorTarget, color: string) {
@@ -81,17 +88,26 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
       {styleButtons.map(([name, enKey, nlKey, en, nl]) => <button key={name} className="control" aria-label={t(en, nl)} title={t(en, nl)}
         aria-pressed={style[name]} onClick={() => onChange(updateStyle({ [name]: !style[name] }))}>{t(enKey, nlKey)}</button>)}
     </div>
-    <FormatRange label={t("Optical Stroke Thickness", "Optische lijndikte")} min={0} max={1.5} step={0.05} value={style.opticalStroke} unit=" pt"
-      preview={value => onPreview(updateStyle({ opticalStroke: value }))} commit={value => onChange(updateStyle({ opticalStroke: value }))} />
     {colorPicker('ink', style.ink, t('Ink color', 'Inktkleur'))}
     <div className="folio-format-buttons" role="group" aria-label={t("Alignment", "Uitlijning")}>
-      {alignments.map(([name, en, nl]) => <button key={name} className="control" aria-pressed={style.alignment === name}
-        onClick={() => onChange(updateStyle({ alignment: name }))}>{t(en, nl)}</button>)}
+      {alignments.map(([name, en, nl, Icon]) => <IconButton key={name} label={t(en, nl)} aria-pressed={style.alignment === name}
+        onClick={() => onChange(updateStyle({ alignment: name }))}><Icon /></IconButton>)}
     </div>
-    <FormatRange label={t("Line height", "Regelafstand")} min={1} max={2.2} step={0.05} value={style.lineHeight} unit="×"
+    <Accordion.Root type="multiple" className="folio-properties-details">
+      <Accordion.Item value="typography">
+        <Accordion.Header><Accordion.Trigger>{t('Typography', 'Typografie')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
+        <Accordion.Content className="folio-property-section">
+          <FormatRange label={t("Optical Stroke Thickness", "Optische lijndikte")} min={0} max={1.5} step={0.05} value={style.opticalStroke} unit=" pt"
+            preview={value => onPreview(updateStyle({ opticalStroke: value }))} commit={value => onChange(updateStyle({ opticalStroke: value }))} />
+          <FormatRange label={t("Line height", "Regelafstand")} min={1} max={2.2} step={0.05} value={style.lineHeight} unit="×"
       preview={value => onPreview(updateStyle({ lineHeight: value }))} commit={value => onChange(updateStyle({ lineHeight: value }))} />
-    <FormatRange label={t("Letter spacing", "Tekenafstand")} min={-1} max={6} step={0.1} value={style.letterSpacing} unit=" pt"
+          <FormatRange label={t("Letter spacing", "Tekenafstand")} min={-1} max={6} step={0.1} value={style.letterSpacing} unit=" pt"
       preview={value => onPreview(updateStyle({ letterSpacing: value }))} commit={value => onChange(updateStyle({ letterSpacing: value }))} />
+        </Accordion.Content>
+      </Accordion.Item>
+      <Accordion.Item value="background">
+        <Accordion.Header><Accordion.Trigger>{t('Background mask', 'Achtergrondmasker')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
+        <Accordion.Content className="folio-property-section">
     <label>{t("Background Match", "Achtergrond aanpassen")}
       <select value={block.backgroundMode} onChange={event => onChange(domain.TextBlock.createFrom({
         ...block, backgroundMode: event.target.value, backgroundCustom: fill, isModified: true,
@@ -100,6 +116,11 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
       </select>
     </label>
     {block.backgroundMode === 'custom' && colorPicker('background', fill, t('Fill color', 'Vulkleur'))}
+        </Accordion.Content>
+      </Accordion.Item>
+      <Accordion.Item value="geometry">
+        <Accordion.Header><Accordion.Trigger>{t('Size and position', 'Grootte en positie')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
+        <Accordion.Content className="folio-property-section">
     <div className="folio-format-buttons" role="group" aria-label={t("Text rotation", "Tekstrotatie")}>
       <button className="control" aria-label={t("Rotate text left 90°", "Tekst 90° linksom draaien")} onClick={() => rotate(-90)}>↶ 90°</button>
       <span>{block.angle}°</span>
@@ -109,6 +130,9 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
       {Object.entries({ X: rect.x, Y: rect.y, W: rect.w, H: rect.h }).map(([label, value]) =>
         <div key={label}><dt>{label}</dt><dd>{Number(value.toFixed(2))} pt</dd></div>)}
     </dl>
+        </Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
   </div>
 }
 
@@ -125,14 +149,8 @@ type RangeProps = {
 
 function FormatRange({ label, min, max, step, value, unit, preview, commit }: RangeProps) {
   const [draft, setDraft] = useState<number>()
-  const finish = () => {
-    if (draft === undefined) return
-    setDraft(undefined)
-    commit(draft)
-  }
-  return <label>{label} <output>{Number((draft ?? value).toFixed(2))}{unit}</output>
-    <input type="range" min={min} max={max} step={step} value={draft ?? value}
-      onChange={event => { setDraft(event.target.valueAsNumber); preview(event.target.valueAsNumber) }}
-      onPointerUp={finish} onKeyUp={finish} onBlur={finish} />
-  </label>
+  return <div className="folio-range-field"><span>{label}</span> <output>{Number((draft ?? value).toFixed(2))}{unit}</output>
+    <StudioSlider label={label} min={min} max={max} step={step} value={draft ?? value}
+      onChange={next => { setDraft(next); preview(next) }} onCommit={next => { setDraft(undefined); commit(next) }} />
+  </div>
 }

@@ -1,6 +1,6 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useState } from 'react'
-import type { domain } from '../../../wailsjs/go/models'
+import type { domain } from '../../services/bridge'
 
 type Props = {
   history: domain.HistoryState
@@ -8,7 +8,6 @@ type Props = {
   undo: () => void
   redo: () => void
   goTo: (index: number) => void
-  close: () => void
 }
 
 const historyLabels: Record<string, string> = {
@@ -37,7 +36,7 @@ function elapsed(now: number, time: number, t: ReturnType<typeof useTranslation>
   return t(`${Math.floor(seconds / 3600)}h ago`, `${Math.floor(seconds / 3600)}u geleden`)
 }
 
-export function HistoryPanel({ history, busy, undo, redo, goTo, close }: Props) {
+export function HistoryPanel({ history, busy, undo, redo, goTo }: Props) {
   const t = useTranslation()
   const [expanded, setExpanded] = useState(true)
   const [now, setNow] = useState(Date.now)
@@ -51,10 +50,7 @@ export function HistoryPanel({ history, busy, undo, redo, goTo, close }: Props) 
   return (
     <aside className="folio-history" aria-label={t("Edit history", "Bewerkingsgeschiedenis")}>
       <style>{`
-        .folio-history { position: absolute; z-index: 1; bottom: 14px; left: 14px; width: min(268px, calc(100% - 28px));
-          display: grid; gap: 7px; padding: 9px; border: 1px solid var(--color-border-hairline); border-radius: 9px;
-          background: color-mix(in srgb, var(--color-surface) 94%, transparent); backdrop-filter: blur(12px);
-          box-shadow: var(--shadow-panel); }
+        .folio-history { display: grid; gap: 7px; padding: 9px; background: var(--color-surface); }
         .folio-history header, .folio-history footer { display: flex; align-items: center; gap: 4px; }
         .folio-history header strong, .folio-history footer span { margin-inline-end: auto; }
         .folio-history header span, .folio-history time, .folio-history footer span { color: var(--color-ink-secondary); font-size: 11px; }
@@ -75,7 +71,6 @@ export function HistoryPanel({ history, busy, undo, redo, goTo, close }: Props) 
         <button className="control icon-button" aria-expanded={expanded} aria-label={expanded
           ? t('Collapse history', 'Geschiedenis inklappen') : t('Expand history', 'Geschiedenis uitklappen')}
           onClick={() => setExpanded(!expanded)}>{expanded ? '⌄' : '⌃'}</button>
-        <button className="control icon-button" aria-label={t("Close history", "Geschiedenis sluiten")} onClick={close}>×</button>
       </header>
       {expanded ? <>
         <ol>

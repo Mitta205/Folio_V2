@@ -1,10 +1,10 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { domain } from '../../../wailsjs/go/models'
+import { domain } from '../../services/bridge'
 import { areaShape, imageKind, strokeKind } from '../inspector/OverlayFormatPanel'
 import type { OverlayStyle, OverlayTool } from '../inspector/OverlayFormatPanel'
-import { NoteFields } from '../rail/NotesTab'
+import { NoteFields } from '../panels/NotesPanel'
 
 export type OverlayAction = 'add' | 'style' | 'move' | 'resize' | 'note' | 'delete' | 'erase'
 export type AssetPlacement = { kind: 'signature' | 'image'; url: string; ratio: number }

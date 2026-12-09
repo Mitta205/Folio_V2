@@ -1,7 +1,7 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
-import { domain } from '../../../wailsjs/go/models'
+import { domain } from '../../services/bridge'
 import { textKey } from './FindReplaceBar'
 import type { FindMarks } from './FindReplaceBar'
 
@@ -249,7 +249,7 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
 }
 export function TextLayerStyles() {
   return <style>{`
-    .folio-text-layer { position: absolute; inset: 0; touch-action: none; --color-find-match: hsl(33 90% 44%); }
+    .folio-text-layer { position: absolute; inset: 0; touch-action: none; }
     .folio-text-layer[data-tool="pan"] { pointer-events: none; }
     .folio-text-layer[data-tool="add"], .folio-text-layer[data-tool="pick"] { cursor: crosshair; }
     .folio-text-masks { position: absolute; inset: 0; overflow: clip; pointer-events: none; }

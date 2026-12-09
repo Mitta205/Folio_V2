@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ApplyOverlays, ExportFinalPDF, ListSignatures } from '../../wailsjs/go/app/App'
-import { domain } from '../../wailsjs/go/models'
+import { ApplyOverlays, ExportFinalPDF, ListSignatures } from '../services/bridge'
+import { domain } from '../services/bridge'
 import { OverlayLayer, translateOverlay } from '../components/canvas/OverlayLayer'
 import type { AssetPlacement, OverlayAction } from '../components/canvas/OverlayLayer'
 import { defaultOverlayStyle, strokeKind } from '../components/inspector/OverlayFormatPanel'
 import type { OverlayStyle, OverlayTool } from '../components/inspector/OverlayFormatPanel'
 import { readPlacementImage } from '../components/modals/SignatureModal'
-import { numberNotes } from '../components/rail/NotesTab'
+import { numberNotes } from '../components/panels/NotesPanel'
 import type { RunDocument } from './useDocument'
+import { useWorkspace } from '../store/workspace'
 
 export function useOverlayWorkspace(document: domain.DocumentView | null, run: RunDocument,
   report: (reason: unknown) => void, busy: boolean, reviewer: string) {
-  const [tool, setTool] = useState<OverlayTool>('select')
+  const tool = useWorkspace(state => state.overlayTool)
+  const setTool = useWorkspace(state => state.setOverlayTool)
   const [selectedID, select] = useState('')
   const [preview, setPreview] = useState<domain.Overlay>()
   const [styles, setStyles] = useState<Partial<Record<OverlayTool, OverlayStyle>>>({})

@@ -1,6 +1,6 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useState } from 'react'
-import type { domain } from '../../../wailsjs/go/models'
+import type { domain } from '../../services/bridge'
 
 const filters = [['All', 'Alles'], ['Missing', 'Ontbrekend'], ['A–Z', 'A–Z'], ['a–z', 'a–z'], ['0–9', '0–9'], ['Signs', 'Symbolen']] as const
 type Filter = typeof filters[number][0]
@@ -18,7 +18,7 @@ export function GlyphMatrix({ characters, family, style, face, regenerate, regen
   const t = useTranslation()
   const [filter, setFilter] = useState<Filter>('All')
   const direct = new Map((family.styles.find(variant => variant.style === style)?.glyphs ?? []).map(glyph => [glyph.character, glyph.source]))
-  const all = new Map(family.styles.flatMap(variant => variant.glyphs.map(glyph => [glyph.character, glyph.source] as const)))
+  const all = new Map(family.styles.flatMap(variant => (variant.glyphs ?? []).map(glyph => [glyph.character, glyph.source] as const)))
   const repertoire = [...new Set([...characters, ...all.keys()])].filter(character => {
     switch (filter) {
       case 'Missing': return !all.has(character)

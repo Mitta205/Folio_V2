@@ -1,11 +1,12 @@
 import { useTranslation } from '../../hooks/useSettings'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { SetOpenRouterModel } from '../../../wailsjs/go/app/App'
-import { domain } from '../../../wailsjs/go/models'
+import { SetOpenRouterModel } from '../../services/bridge'
+import { domain } from '../../services/bridge'
 import { accents, densities, themes } from '../../hooks/useSettings'
 import { errorMessage } from '../../services/bridge'
-import { AIModelPicker, OpenRouterConnection, useOpenRouter } from '../inspector/AssistantPanel'
+import { AIModelPicker, OpenRouterConnection, useOpenRouter } from '../inspector/OpenRouterControls'
+import { useAppearance } from '../../store/appearance'
 
 type Props = {
   settings: domain.StudioPreferences
@@ -13,7 +14,6 @@ type Props = {
   busy: boolean
   change: (settings: domain.StudioPreferences) => void
   reset: () => void
-  back: () => void
 }
 
 function SettingSelect({ label, value, options, change }: {
@@ -22,7 +22,7 @@ function SettingSelect({ label, value, options, change }: {
   options: readonly (readonly [string | number, string])[]
   change: (value: string) => void
 }) {
-  return <label>{label}<select value={value} onChange={(event) => change(event.target.value)}>
+  return <label>{label}<select aria-label={label} value={value} onChange={(event) => change(event.target.value)}>
     {options.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
   </select></label>
 }
@@ -54,8 +54,9 @@ function OpenRouterSettings() {
   </Card>
 }
 
-export function SettingsWorkspace({ settings, drafts, busy, change, reset, back }: Props) {
+export function SettingsWorkspace({ settings, drafts, busy, change, reset }: Props) {
   const t = useTranslation()
+  const { followSystem, setFollowSystem } = useAppearance()
   const set = <K extends keyof Omit<domain.StudioPreferences, 'convertValues'>>(key: K, value: domain.StudioPreferences[K]) => {
     change(domain.StudioPreferences.createFrom({ ...settings, [key]: value }))
   }
@@ -68,8 +69,6 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
       <style>{`
         .folio-settings { min-height: 0; overflow: auto; scrollbar-color: var(--scroll-thumb) transparent; }
         .folio-settings-content { max-width: 768px; margin: auto; padding: 22px 18px; display: grid; gap: 16px; }
-        .folio-settings header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .folio-settings h1 { margin: 0; font: 700 22px var(--font-display); }
         .folio-settings fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 12px 16px 14px;
           border: 1px solid var(--color-border-hairline); border-radius: 9px; background: var(--color-surface); }
         .folio-settings fieldset:disabled { opacity: .7; }
@@ -82,13 +81,16 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
           background: var(--color-surface-subtle); border: 1px solid var(--color-border-hairline); border-radius: 5px; }
       `}</style>
       <div className="folio-settings-content">
-        <header><h1>{t("Settings", "Instellingen")}</h1><button className="control" onClick={back}>{t("Back to Editor", "Terug naar editor")}</button></header>
         <fieldset disabled={busy} style={{ border: 0, padding: 0, background: 'transparent', gap: 16 }}>
           <Card title={t("Appearance & Look", "Uiterlijk")}>
             <SettingSelect label={t('Language', 'Taal')} value={settings.language} options={[[ 'en', 'English'], ['nl', 'Nederlands']]}
               change={value => set('language', value)} />
-            <SettingSelect label={t("Theme", "Thema")} value={settings.appearance.theme} options={themes.map(([id, en, nl]) => [id, t(en, nl)])}
-              change={(value) => appearance('theme', value)} />
+            <SettingSelect label={t("Theme", "Thema")} value={followSystem ? 'system' : settings.appearance.theme}
+              options={[...themes.map(([id, en, nl]) => [id, t(en, nl)] as const), ['system', t('System', 'Systeem')]]}
+              change={value => {
+                setFollowSystem(value === 'system')
+                if (value !== 'system') appearance('theme', value)
+              }} />
             <SettingSelect label={t("Accent color", "Accentkleur")} value={settings.appearance.accent} options={accents.map(([id, en, nl]) => [id, t(en, nl)])}
               change={(value) => appearance('accent', value)} />
             <SettingSelect label={t("Interface density", "Interfacedichtheid")} value={settings.appearance.density} options={densities.map(([id, en, nl]) => [id, t(en, nl)])}
@@ -121,7 +123,7 @@ export function SettingsWorkspace({ settings, drafts, busy, change, reset, back 
           <Card title={t("Storage & Defaults", "Opslag en standaardinstellingen")}>
             <div className="folio-setting-row">
               <span>{drafts === 1 ? t('1 saved draft', '1 opgeslagen concept') : t(`${drafts} saved drafts`, `${drafts} opgeslagen concepten`)}</span>
-              <button className="control" onClick={reset}>{t("Reset Defaults", "Standaardinstellingen herstellen")}</button>
+              <button className="control" onClick={() => { setFollowSystem(false); reset() }}>{t("Reset Defaults", "Standaardinstellingen herstellen")}</button>
             </div>
           </Card>
         </fieldset>

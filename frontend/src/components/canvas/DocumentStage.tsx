@@ -1,13 +1,14 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import type { domain } from '../../../wailsjs/go/models'
+import type { domain } from '../../services/bridge'
 import { useDeviceScale } from '../../hooks/useViewportZoom'
 import { PageSheet } from './PageSheet'
 
 type Props = {
   doc: domain.StudioDocument | null
   viewport: RefObject<HTMLElement | null>
+  attachViewport?: (element: HTMLElement | null) => void
   zoom: number
   busy: boolean
   onPageChange: (page: number) => void
@@ -26,7 +27,7 @@ function visiblePage(pages: HTMLCollection, center: number) {
   return first + 1
 }
 
-export function DocumentStage({ doc, viewport, zoom, busy, onPageChange, pan, renderText }: Props) {
+export function DocumentStage({ doc, viewport, attachViewport, zoom, busy, onPageChange, pan, renderText }: Props) {
   const t = useTranslation()
   const pages = useRef<HTMLDivElement>(null)
   const dpr = useDeviceScale()
@@ -40,6 +41,7 @@ export function DocumentStage({ doc, viewport, zoom, busy, onPageChange, pan, re
     stage.scrollTop = 0
     stage.scrollLeft = 0
     const update = () => {
+      if (!stage.clientWidth || !stage.clientHeight || !list.children.length) return
       const center = stage.getBoundingClientRect().top + stage.clientHeight / 2
       onPageChange(visiblePage(list.children, center))
     }
@@ -56,7 +58,7 @@ export function DocumentStage({ doc, viewport, zoom, busy, onPageChange, pan, re
   }, [documentId, viewport, onPageChange])
 
   return (
-    <main className="document-stage" ref={viewport} tabIndex={0} aria-label={t("PDF viewer", "PDF-weergave")} aria-busy={busy}
+    <main className="document-stage" ref={attachViewport ?? viewport} tabIndex={0} aria-label={t("PDF viewer", "PDF-weergave")} aria-busy={busy}
       style={pan ? { cursor: 'grab', touchAction: 'none' } : undefined}
       onPointerDown={event => {
         if (!pan || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return

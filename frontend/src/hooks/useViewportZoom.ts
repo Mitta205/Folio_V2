@@ -49,21 +49,19 @@ export function useViewportZoom(zoomStep = 0.15) {
     else stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2
   }, [changeZoom])
 
-  useEffect(() => {
-    const stage = viewport.current
-    if (!stage) return
-    const wheel = (event: WheelEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.deltaY === 0) return
-      event.preventDefault()
-      changeZoom(currentZoom.current - Math.sign(event.deltaY) * 0.1)
-    }
-    stage.addEventListener('wheel', wheel, { passive: false })
-    return () => {
-      stage.removeEventListener('wheel', wheel)
-    }
+  const wheel = useCallback((event: WheelEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || event.deltaY === 0) return
+    event.preventDefault()
+    changeZoom(currentZoom.current - Math.sign(event.deltaY) * 0.1)
   }, [changeZoom])
 
-  return { viewport, zoom, step, reset, fitWidth, changeZoom }
+  const attachViewport = useCallback((stage: HTMLElement | null) => {
+    viewport.current?.removeEventListener('wheel', wheel)
+    viewport.current = stage
+    stage?.addEventListener('wheel', wheel, { passive: false })
+  }, [wheel])
+
+  return { viewport, attachViewport, zoom, step, reset, fitWidth, changeZoom }
 }
 
 export function useDeviceScale() {

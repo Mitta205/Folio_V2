@@ -1,8 +1,11 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
-import { RenderThumbnail } from '../../../wailsjs/go/app/App'
-import type { domain } from '../../../wailsjs/go/models'
+import { RenderThumbnail } from '../../services/bridge'
+import type { domain } from '../../services/bridge'
 import type { PageOperation } from '../../hooks/useDocument'
+import { ContextMenu, DropdownMenu } from 'radix-ui'
+import { Ellipsis } from 'lucide-react'
+import { IconButton } from '../ui/button'
 
 export type PageControls = {
   document: domain.DocumentView
@@ -60,10 +63,18 @@ export function PageCard({ document, busy, edit, show, index, current, selected,
   const [dropTarget, setDropTarget] = useState(false)
   const pageNumber = index + 1
   const label = t(`Page ${pageNumber}`, `Pagina ${pageNumber}`)
-  const action = (operation: PageOperation) => edit(operation, [id])
+  const actions: { id: PageOperation; label: string; disabled?: boolean }[] = [
+    { id: 'rotate-left', label: t('Rotate 90° left', '90° linksom draaien') },
+    { id: 'rotate-right', label: t('Rotate 90° right', '90° rechtsom draaien') },
+    { id: 'duplicate', label: t('Duplicate page', 'Pagina dupliceren') },
+    { id: 'delete', label: document.pageIds.length === 1 ? t('Keep at least one page', 'Behoud minstens één pagina')
+      : t('Delete page', 'Pagina verwijderen'), disabled: document.pageIds.length === 1 },
+  ]
 
   return (
-    <article className="folio-page-card" data-active={current || selected || dropTarget}
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild disabled={busy}>
+        <article className="folio-page-card" data-active={current || selected || dropTarget}
       draggable={!busy}
       onDragStart={(event) => {
         event.dataTransfer.setData(pageDragType, id)
@@ -98,28 +109,28 @@ export function PageCard({ document, busy, edit, show, index, current, selected,
         onDoubleClick={toggle ? () => show(index) : undefined}>
         <PageThumbnail preview={document.preview.id} index={index} />
       </button>
-      <div className="folio-page-actions">
-        {!toggle && <span>{label}</span>}
-        {toggle && <button className="control icon-button" title={t("Rotate 90° counterclockwise", "90° linksom draaien")}
-          aria-label={t(`Rotate page ${pageNumber} counterclockwise`, `Pagina ${pageNumber} linksom draaien`)} disabled={busy}
-          onClick={() => action('rotate-left')}>↶</button>}
-        <button className="control icon-button" title={t("Rotate 90° clockwise", "90° rechtsom draaien")}
-          aria-label={t(`Rotate page ${pageNumber} clockwise`, `Pagina ${pageNumber} rechtsom draaien`)} disabled={busy}
-          onClick={() => action('rotate-right')}>↷</button>
-        <button className="control icon-button" title={t("Duplicate page", "Pagina dupliceren")}
-          aria-label={t(`Duplicate page ${pageNumber}`, `Pagina ${pageNumber} dupliceren`)} disabled={busy}
-          onClick={() => action('duplicate')}>⧉</button>
-        <button className="control icon-button folio-delete" title={document.pageIds.length === 1
-          ? t('Keep at least one page', 'Behoud minstens één pagina') : t('Delete page', 'Pagina verwijderen')}
-          aria-label={t(`Delete page ${pageNumber}`, `Pagina ${pageNumber} verwijderen`)} disabled={busy || document.pageIds.length === 1}
-          onClick={() => action('delete')}>×</button>
-        {toggle && <button className="control" disabled={busy} onClick={() => show(index)}>{t("Edit page", "Pagina bewerken")}</button>}
-      </div>
-    </article>
+          <div className="folio-page-actions">
+            {!toggle && <span>{label}</span>}
+            {toggle && <button className="control" disabled={busy} onClick={() => show(index)}>{t('Edit page', 'Pagina bewerken')}</button>}
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild><IconButton disabled={busy} label={t('Page options ', 'Paginaopties ') + pageNumber}><Ellipsis /></IconButton></DropdownMenu.Trigger>
+              <DropdownMenu.Portal><DropdownMenu.Content className="folio-menu" align="end" sideOffset={4}>
+                {actions.map(action => <DropdownMenu.Item key={action.id} className="folio-menu-item"
+                  disabled={action.disabled} onSelect={() => edit(action.id, [id])}>{action.label}</DropdownMenu.Item>)}
+              </DropdownMenu.Content></DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
+        </article>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal><ContextMenu.Content className="folio-menu">
+        {actions.map(action => <ContextMenu.Item key={action.id} className="folio-menu-item"
+          disabled={action.disabled} onSelect={() => edit(action.id, [id])}>{action.label}</ContextMenu.Item>)}
+      </ContextMenu.Content></ContextMenu.Portal>
+    </ContextMenu.Root>
   )
 }
 
-export function PagesTab({ current, ...controls }: PageControls & { current: number }) {
+export function PagesPanel({ current, ...controls }: PageControls & { current: number }) {
   const t = useTranslation()
   return <>
     <div className="folio-rail-pages">
@@ -133,8 +144,8 @@ export function PagesTab({ current, ...controls }: PageControls & { current: num
 
 export function PageCardStyles() {
   return <style>{`
-    .folio-page-card { min-width: 0; display: grid; gap: 8px; padding: 9px; border: 1px solid var(--color-border-hairline);
-      border-radius: 8px; background: var(--color-surface); cursor: grab; }
+    .folio-page-card { min-width: 0; display: grid; gap: 4px; padding: 6px; border: 1px solid var(--color-border-hairline);
+      border-radius: 5px; background: var(--color-surface); cursor: grab; }
     .folio-page-card[data-active="true"] { border-color: var(--color-accent); background: var(--color-accent-tint); }
     .folio-page-check { display: flex; align-items: center; gap: 6px; font-weight: 600; }
     .folio-page-check input { accent-color: var(--color-accent); }
@@ -143,7 +154,8 @@ export function PageCardStyles() {
       place-items: center; padding: 6px; color: var(--color-ink-muted); }
     .folio-page-thumbnail img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; background: var(--color-paper);
       box-shadow: var(--shadow-paper); pointer-events: none; }
-    .folio-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+    .folio-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+    .folio-page-actions > button:last-child { height: 24px; width: 25px; margin-inline-start: auto; }
     .folio-page-actions span { color: var(--color-ink-secondary); margin-inline-end: auto; font-size: 11px; }
     .folio-delete:hover:enabled { color: var(--color-danger); }
   `}</style>

@@ -1,6 +1,6 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useState } from 'react'
-import { domain } from '../../../wailsjs/go/models'
+import { domain } from '../../services/bridge'
 
 export type NumberedNote = { overlay: domain.Overlay; page: number; number: number }
 export const noteColors = [
@@ -15,7 +15,7 @@ export function numberNotes(overlays: domain.Overlay[], pageIDs: string[]): Numb
   }).sort((a, b) => a.page - b.page).map((note, index) => ({ ...note, number: index + 1 }))
 }
 
-export function NotesTab({ notes, open }: { notes: NumberedNote[]; open: (note: NumberedNote) => void }) {
+export function NotesPanel({ notes, open }: { notes: NumberedNote[]; open: (note: NumberedNote) => void }) {
   const t = useTranslation()
   const [filter, setFilter] = useState<'All' | 'Open' | 'Resolved'>('All')
   const visible = notes.filter(({ overlay }) => filter === 'All' || overlay.resolved === (filter === 'Resolved'))
@@ -41,7 +41,7 @@ export function NotesTab({ notes, open }: { notes: NumberedNote[]; open: (note: 
       {note.overlay.text && <span>{note.overlay.text}</span>}
     </button>)}
     {!visible.length && <p>{notes.length ? t('No notes match this filter.', 'Geen notities voor dit filter.')
-      : t('Use Note in Annotate to add a sticky note.', 'Kies Notitie onder Annoteren om een notitie toe te voegen.')}</p>}
+      : t('Use the Note tool to add a sticky note.', 'Kies Notitie in de toolbalk om een plaknotitie toe te voegen.')}</p>}
   </section>
 }
 

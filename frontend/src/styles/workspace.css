@@ -1,0 +1,152 @@
+@import "tailwindcss" source("../");
+
+@theme inline {
+  --color-panel: var(--color-surface);
+  --color-subtle: var(--color-surface-subtle);
+  --color-line: var(--color-border-hairline);
+  --color-tint: var(--color-accent-tint);
+  --color-foreground: var(--color-ink);
+  --color-action: var(--color-accent);
+  --color-action-hover: var(--color-accent-hover);
+  --color-on-action: var(--color-on-accent);
+  --color-selection: var(--color-accent-ink);
+}
+
+#root { isolation: isolate; }
+.folio-menu, .folio-popover, .folio-tooltip {
+  z-index: 20;
+  min-width: max-content;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-hairline);
+  border-radius: 6px;
+  box-shadow: var(--shadow-panel);
+}
+.folio-menu, .folio-popover { padding: 4px; max-height: min(460px, var(--radix-dropdown-menu-content-available-height, 75vh)); overflow: auto; }
+.folio-tooltip { padding: 4px 8px; font-size: 11px; }
+.folio-menu-item {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  outline: none;
+  cursor: default;
+}
+.folio-menu-item[data-highlighted] { background: var(--color-accent-tint); color: var(--color-accent-ink); }
+.folio-menu-item[data-disabled] { color: var(--color-ink-muted); opacity: .65; }
+.folio-menu-item kbd, .folio-kbd { color: var(--color-ink-muted); font: 11px var(--font-mono); }
+.folio-menu-check { display: grid; width: 14px; place-items: center; }
+.folio-menu-divider { height: 1px; margin: 4px; background: var(--color-border-hairline); }
+.folio-dialog-overlay { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--color-canvas) 75%, var(--color-ink)); opacity: .68; }
+.folio-dialog {
+  position: fixed;
+  z-index: 31;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-border-hairline);
+  border-radius: 8px;
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+.folio-dialog-heading { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--color-border-hairline); }
+.folio-dialog-heading h2 { margin: 0; font-size: 13px; font-weight: 650; }
+[data-sonner-toaster] { --normal-bg: var(--color-surface); --normal-text: var(--color-ink); --normal-border: var(--color-border-hairline); }
+.folio-shell { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) 34px; }
+.folio-top { background: var(--color-surface); min-width: 0; }
+.folio-menu-row, .folio-action-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  min-height: 34px;
+  border-bottom: 1px solid var(--color-border-hairline);
+}
+.folio-action-row { min-height: 40px; }
+.folio-wordmark { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 720; margin-inline-end: 8px; }
+.folio-wordmark svg { color: var(--color-accent-ink); }
+.folio-menubar { display: flex; align-items: center; gap: 2px; min-width: max-content; }
+.folio-menu-trigger { height: 27px; padding: 0 7px; border-radius: 4px; font-size: 12px; }
+.folio-menu-trigger:hover, .folio-menu-trigger[data-state="open"] { background: var(--color-surface-subtle); }
+.folio-document-name { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex: 1; font-size: 12px; }
+.folio-document-name button, .folio-document-name input { overflow: hidden; min-width: 0; max-width: 32ch; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.folio-document-name span { color: var(--color-ink-muted); flex-shrink: 0; font-size: 11px; }
+.folio-document-name input, .folio-compact-input { padding: 3px 6px; border: 1px solid var(--color-border-hairline); border-radius: 4px; background: var(--color-surface-subtle); }
+.folio-compact-input { width: 75px; font-family: var(--font-mono); }
+.folio-workspace { display: grid; grid-template-columns: 43px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.folio-toolrail { display: flex; align-items: center; flex-direction: column; gap: 3px; padding: 7px 3px; overflow: auto; background: var(--color-surface); border-right: 1px solid var(--color-border-hairline); }
+.folio-tool-divider { width: 26px; height: 1px; flex-shrink: 0; margin: 3px 0; background: var(--color-border-hairline); }
+.folio-tool-split { display: grid; grid-template-columns: 25px 11px; }
+.folio-tool-split > button:first-child { width: 25px; height: 30px; }
+.folio-tool-more { display: grid; width: 11px; height: 30px; place-items: center; border-radius: 3px; color: var(--color-ink-secondary); }
+.folio-tool-more:hover, .folio-tool-more[data-state="open"] { background: var(--color-accent-tint); color: var(--color-accent-ink); }
+.folio-center-view { position: absolute; inset: 0; display: grid; min-width: 0; min-height: 0; }
+.folio-center-view[hidden], .folio-shell [hidden]:not(input) { display: none; }
+.folio-viewer { height: 100%; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.folio-viewer[data-rulers="true"]:has(.folio-rulers) { padding: 17px 0 0 22px; background: var(--color-surface-subtle); }
+.folio-rulers { position: absolute; z-index: 1; inset: 0; pointer-events: none; font: 9px var(--font-mono); color: var(--color-ink-muted); }
+.folio-ruler-unit { position: absolute; inset: 0 auto auto 0; width: 22px; height: 17px; text-align: center; }
+.folio-ruler-horizontal, .folio-ruler-vertical { position: absolute; overflow: hidden; background: var(--color-surface-subtle); }
+.folio-ruler-horizontal { inset: 0 0 auto 22px; height: 17px; border-bottom: 1px solid var(--color-border-hairline); }
+.folio-ruler-vertical { inset: 17px auto 0 0; width: 22px; border-right: 1px solid var(--color-border-hairline); }
+.folio-ruler-horizontal span { position: absolute; bottom: 0; height: 4px; padding-left: 2px; border-left: 1px solid var(--color-border-hairline); }
+.folio-ruler-vertical span { position: absolute; right: 0; width: 4px; padding-top: 1px; border-top: 1px solid var(--color-border-hairline); }
+.folio-ruler-horizontal span[data-major="true"] { height: 12px; }
+.folio-ruler-vertical span[data-major="true"] { width: 20px; }
+.folio-statusbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  border-top: 1px solid var(--color-border-hairline);
+  background: var(--color-surface);
+  padding: 0 7px;
+}
+.folio-status-info { color: var(--color-ink-muted); font: 11px var(--font-mono); }
+.folio-page-nav, .folio-zoom-nav { display: flex; align-items: center; gap: 2px; }
+.folio-zoom-nav { justify-self: end; }
+.folio-statusbar button { height: 27px; }
+.folio-numeric { font: 11px var(--font-mono); font-variant-numeric: tabular-nums; }
+.folio-slider { display: flex; width: 100%; min-width: 100px; height: 25px; align-items: center; touch-action: none; user-select: none; }
+.folio-slider-track { position: relative; width: 100%; height: 3px; border-radius: 2px; background: var(--color-border-hairline); }
+.folio-slider-range { position: absolute; height: 100%; border-radius: inherit; background: var(--color-accent); }
+.folio-slider-thumb { display: block; width: 13px; height: 13px; border: 1px solid var(--color-accent); border-radius: 50%; background: var(--color-surface); }
+.folio-zoom-popover { padding: 6px 12px; }
+.folio-command { width: min(500px, calc(100vw - 32px)); inset-block-start: min(32%, 265px); }
+.folio-command-search { display: flex; align-items: center; gap: 8px; padding: 9px 13px; border-bottom: 1px solid var(--color-border-hairline); }
+.folio-command-search input { width: 100%; outline: none; }
+.folio-command-list { max-height: min(360px, 52vh); overflow: auto; padding: 5px; }
+.folio-command-list [cmdk-group-heading], .folio-command-list [cmdk-empty] { padding: 6px 8px 3px; color: var(--color-ink-muted); font-size: 11px; }
+.folio-command-list [cmdk-item][data-selected="true"] { background: var(--color-accent-tint); color: var(--color-accent-ink); }
+.folio-panel-description { margin: 10px 12px; color: var(--color-ink-muted); font-size: 12px; }
+.folio-dock-content .folio-rail-pages, .folio-files, .folio-objects { display: grid; align-content: start; gap: 8px; padding: 10px; }
+.folio-dock-content .folio-rail-pages .folio-page-thumbnail { height: 126px; }
+.folio-dock-content:has(.folio-rail-pages) footer { padding: 0 10px 10px; }
+.folio-dock-content:has(.folio-rail-pages) footer button { width: 100%; }
+.folio-files h2, .folio-objects h3 { margin: 4px 0 0; font-size: 12px; }
+.folio-files .folio-file-card { display: grid; gap: 2px; text-align: start; justify-content: stretch; white-space: normal; overflow-wrap: anywhere; }
+.folio-file-card span { font-size: 11px; color: var(--color-ink-muted); }
+.folio-draft-card { display: flex; align-items: start; gap: 4px; }
+.folio-draft-card .folio-file-card { flex: 1; }
+.folio-object-row { display: flex; align-items: center; gap: 7px; min-width: 0; text-align: start; padding: 5px 7px; border-radius: 4px; }
+.folio-object-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folio-object-row:hover, .folio-object-row[aria-pressed="true"], .folio-shell .control[aria-pressed="true"] { background: var(--color-accent-tint); color: var(--color-accent-ink); }
+.folio-image-geometry { display: flex; justify-content: space-between; font: 11px var(--font-mono); }
+.folio-dialog .folio-settings { flex: 1; min-height: 0; }
+.folio-local-tabs { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--color-border-hairline); border-radius: 5px; background: var(--color-surface-subtle); }
+.folio-local-tabs > button { padding: 4px 8px; min-height: 26px; border-radius: 4px; font-size: 12px; }
+.folio-local-tabs > button[data-state="active"] { background: var(--color-accent-tint); color: var(--color-accent-ink); }
+@media (max-width: 710px) {
+  .folio-wordmark span, .folio-document-name [role="status"], .folio-status-info { display: none; }
+}
+@layer base {
+  h1, h2, h3 { font-weight: 650; }
+}

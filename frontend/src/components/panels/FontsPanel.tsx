@@ -1,7 +1,7 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FontAudit, FontLibrary, RemoveStudioFont, UploadStudioFont } from '../../../wailsjs/go/app/App'
-import { domain } from '../../../wailsjs/go/models'
+import { FontAudit, FontLibrary, RemoveStudioFont, UploadStudioFont } from '../../services/bridge'
+import { domain } from '../../services/bridge'
 import { reflowBlock } from '../canvas/TextBlockLayer'
 
 export function studioFontFace(preview: domain.FontPreview, family: string) {
@@ -130,7 +130,7 @@ export function fontSubstitution(blocks: domain.TextBlock[][], entry: domain.Fon
     reflowBlock(domain.TextBlock.createFrom({ ...block, isModified: true, style: { ...block.style, font: family } })))
 }
 
-export function FontsTab({ studio, open, substitute }: {
+export function FontsPanel({ studio, open, substitute }: {
   studio: StudioFonts
   open: (family: string, installed?: boolean) => void
   substitute?: FontSubstitution

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChoosePDF, DeleteDraft, ExtractPages, GoToHistory, ListDrafts, MergePDF, OpenDraft, OpenPDF,
   PageAction, RenameDocument, SaveDraft,
-} from '../../wailsjs/go/app/App'
-import { domain } from '../../wailsjs/go/models'
-import type { storage } from '../../wailsjs/go/models'
+} from '../services/bridge'
+import { domain } from '../services/bridge'
+import type { storage } from '../services/bridge'
 import { errorMessage, watchFileDrops } from '../services/bridge'
 import { useTranslation } from './useSettings'
 
@@ -149,13 +149,14 @@ export function useDocument(autosaveMS: number) {
     editPages: (operation: PageOperation, ids: string[] = []) => active((id) => PageAction(id, operation, ids)),
     merge: () => active(MergePDF),
     rename: (title: string) => active((id) => RenameDocument(id, title)),
-    dismissError: () => setError(''),
+    save: () => {
+      if (!document || busy) return
+      window.clearTimeout(timer.current)
+      setFailedSave('')
+      void autosave(document)
+    },
     saveStatus: document?.dirty
       ? failedSave === document.id ? t('Save failed', 'Opslaan mislukt') : t('Saving…', 'Opslaan…')
       : drafts.some((draft) => draft.id === document?.id) ? t('Saved', 'Opgeslagen') : undefined,
-    retrySave: document && failedSave === document.id ? () => {
-      setFailedSave('')
-      void autosave(document)
-    } : undefined,
   }
 }

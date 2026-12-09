@@ -1,0 +1,23 @@
+.folio-forge:not([hidden]) { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); color: var(--color-ink); }
+.forge-header, .forge-actions, .forge-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.forge-header { justify-content: space-between; padding: 8px 10px; background: var(--color-surface);
+  border-block-end: 1px solid var(--color-border-hairline); }
+.forge-header h2, .folio-forge h3 { margin: 0; font-family: var(--font-display); }
+.forge-body { display: grid; grid-template-columns: minmax(124px, 28%) minmax(0, 1fr); min-height: 0; }
+.forge-nav { overflow: auto; padding: 8px; display: grid; align-content: start; gap: 7px;
+  background: var(--color-surface); border-inline-end: 1px solid var(--color-border-hairline); }
+.forge-nav h3 { margin-block: 8px 2px; font-size: 12px; }
+.forge-family { display: grid; justify-items: start; justify-content: stretch; min-width: 0; padding-block: 7px; text-align: start; white-space: normal; }
+.forge-family small, .forge-title p, .folio-forge p, .forge-actions output { color: var(--color-ink-secondary); margin: 0; }
+.forge-content { min-width: 0; overflow: auto; display: grid; align-content: start; gap: 10px; padding: 11px; }
+.forge-title { align-items: baseline; }
+.folio-forge .control[aria-pressed="true"] { background: var(--color-accent-tint);
+  border-color: var(--color-accent); color: var(--color-accent-ink); }
+.forge-style-tabs { flex-wrap: wrap; }
+.forge-style-content { display: grid; gap: 9px; margin-top: 8px; }
+.forge-tester { display: grid; gap: 8px; max-width: 100%; padding: 14px; background: var(--color-surface);
+  border: 1px solid var(--color-border-hairline); border-radius: 8px; }
+.forge-tester label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.forge-tester input, .folio-forge progress { accent-color: var(--color-accent); }
+.forge-tester textarea { width: 100%; min-height: 120px; resize: vertical; padding: 8px;
+  color: var(--color-ink); background: var(--color-surface-subtle); border: 1px solid var(--color-border-hairline); border-radius: 6px; }

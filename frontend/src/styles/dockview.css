@@ -1,0 +1,41 @@
+.dockview-theme-folio {
+  --dv-group-view-background-color: var(--color-surface);
+  --dv-tabs-and-actions-container-background-color: var(--color-surface-subtle);
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-activegroup-visiblepanel-tab-background-color: var(--color-surface);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--color-surface);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--color-surface-subtle);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--color-surface-subtle);
+  --dv-activegroup-visiblepanel-tab-color: var(--color-accent-ink);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--color-ink);
+  --dv-activegroup-hiddenpanel-tab-color: var(--color-ink-muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--color-ink-muted);
+  --dv-tab-divider-color: var(--color-border-hairline);
+  --dv-separator-border: var(--color-border-hairline);
+  --dv-sash-color: var(--color-border-hairline);
+  --dv-active-sash-color: var(--color-accent);
+  --dv-drag-over-background-color: var(--color-accent-tint);
+  --dv-drag-over-border-color: var(--color-accent);
+  --dv-floating-group-border: 1px solid var(--color-border-hairline);
+  --dv-floating-box-shadow: var(--shadow-panel);
+  --dv-floating-titlebar-background-color: var(--color-surface-subtle);
+  --dv-floating-titlebar-border-bottom: 1px solid var(--color-border-hairline);
+  --dv-context-menu-background-color: var(--color-surface);
+  --dv-context-menu-color: var(--color-ink);
+  --dv-icon-hover-background-color: var(--color-accent-tint);
+  --dv-scrollbar-background-color: var(--scroll-thumb);
+  color: var(--color-ink);
+}
+.folio-dock {
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dockview-theme-folio .dv-tabs-and-actions-container { border-bottom: 1px solid var(--color-border-hairline); font-size: 12px; }
+.dockview-theme-folio .dv-tab { padding-inline: 8px; }
+.dockview-theme-folio .dv-tab.dv-active-tab { box-shadow: inset 0 2px var(--color-accent); }
+.dockview-theme-folio .folio-panel-options { width: 26px; height: 26px; margin-inline: 3px; }
+.folio-dock-content, .folio-center { width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.folio-dock-content { overflow: auto; scrollbar-color: var(--scroll-thumb) transparent; }
+.folio-center { position: relative; overflow: hidden; background: var(--color-canvas); }

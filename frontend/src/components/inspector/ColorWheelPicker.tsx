@@ -1,6 +1,7 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
+import { Popover } from 'radix-ui'
 
 type Props = {
   label: string
@@ -64,15 +65,15 @@ export function ColorWheelPicker({ label, value, recent, onPreview, onChange, on
     return () => picker.removeEventListener('change', finish)
   }, [open, onChange])
 
-  return <section className="folio-color">
+  return <Popover.Root open={open} onOpenChange={setOpen}>
     <div className="folio-color-head">
-      <button className="control" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Popover.Trigger asChild><button className="control" type="button">
         <span className="folio-swatch" style={{ backgroundColor: color }} />{label}
-      </button>
+      </button></Popover.Trigger>
       <button className="control" type="button" onClick={onPick}
         aria-label={t(`Eyedropper for ${label}`, `Pipet voor ${label}`)}>{t('Eyedropper', 'Pipet')}</button>
     </div>
-    {open && <div className="folio-color-body">
+    <Popover.Portal><Popover.Content className="folio-popover folio-color-body" sideOffset={5} align="end">
       <button className="folio-hsv-wheel" type="button" aria-label={t("Hue and saturation color wheel", "Kleurenwiel voor tint en verzadiging")}
         style={{ backgroundImage: `radial-gradient(circle closest-side, hsl(0 0% 100%), transparent), ${ring}` }}
         onPointerDown={event => {
@@ -124,6 +125,6 @@ export function ColorWheelPicker({ label, value, recent, onPreview, onChange, on
         {recent.map(item => <button key={item} type="button" className="folio-swatch" title={item}
           aria-label={t(`Use recent color ${item}`, `Recente kleur ${item} gebruiken`)} style={{ backgroundColor: item }} onClick={() => onChange(item)} />)}
       </div>}
-    </div>}
-  </section>
+    </Popover.Content></Popover.Portal>
+  </Popover.Root>
 }

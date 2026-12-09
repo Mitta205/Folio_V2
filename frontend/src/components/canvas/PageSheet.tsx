@@ -1,8 +1,8 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import type { domain } from '../../../wailsjs/go/models'
-import { CancelRender, RenderPage, errorMessage } from '../../services/bridge'
+import type { domain } from '../../services/bridge'
+import { CancelRender, RenderPage, errorMessage, nextRenderToken } from '../../services/bridge'
 
 type Props = {
   documentId: string
@@ -62,7 +62,8 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
       return
     }
 
-    const current = ++token.current
+    const current = nextRenderToken()
+    token.current = current
     let pending = false
     const render = async () => {
       requested.current = true
@@ -70,7 +71,11 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
       pending = true
       try {
         const url = await RenderPage(documentId, page.index, current, zoom, dpr)
-        if (!url || current !== token.current) return
+        if (current !== token.current) return
+        if (!url) {
+          setError(t('Page rendering was interrupted.', 'Het laden van de pagina is onderbroken.'))
+          return
+        }
         const buffer = await preparePreview(url)
         if (current !== token.current) return
         const context = visibleCanvas.getContext('2d')
@@ -90,7 +95,7 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
     const timer = requested.current ? window.setTimeout(() => void render(), 75) : undefined
     if (timer === undefined) void render()
     return () => {
-      ++token.current
+      token.current = 0
       window.clearTimeout(timer)
       if (pending) {
         void CancelRender(documentId, page.index, current).catch((reason: unknown) => {
@@ -98,7 +103,7 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
         })
       }
     }
-  }, [near, documentId, page.index, zoom, dpr, retry])
+  }, [near, documentId, page.index, zoom, dpr, retry, t])
 
   const pageNumber = page.index + 1
   return (

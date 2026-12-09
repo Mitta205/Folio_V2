@@ -1,7 +1,5 @@
-import { createContext, useContext, useLayoutEffect, useState } from 'react'
-import type { domain } from '../../wailsjs/go/models'
-
-type Settings = domain.StudioSettings
+import { createContext, useContext, useLayoutEffect } from 'react'
+import { useAppearance } from '../store/appearance'
 
 export const LanguageContext = createContext('en')
 
@@ -33,15 +31,21 @@ export const densities = [
 ]
 
 export function useSettings(language: string) {
-  const [settings, setSettings] = useState<Settings>({ theme: 'light', accent: 'blue', density: 'comfortable' })
+  const settings = useAppearance(state => state.appearance)
+  const setSettings = useAppearance(state => state.setAppearance)
+  const followSystem = useAppearance(state => state.followSystem)
 
   useLayoutEffect(() => {
     const root = document.documentElement
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    const updateTheme = () => { root.dataset.theme = followSystem ? system.matches ? 'dark' : 'light' : settings.theme }
     root.lang = language
-    root.dataset.theme = settings.theme
     root.dataset.accent = settings.accent
     root.dataset.density = settings.density
-  }, [settings, language])
+    updateTheme()
+    if (followSystem) system.addEventListener('change', updateTheme)
+    return () => system.removeEventListener('change', updateTheme)
+  }, [settings, language, followSystem])
 
   return { settings, setSettings }
 }

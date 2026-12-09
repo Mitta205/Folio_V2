@@ -1,30 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
-import { TextPage } from '../../wailsjs/go/app/App'
-import type { domain } from '../../wailsjs/go/models'
+import { errorMessage, TextPage } from '../services/bridge'
+import type { domain } from '../services/bridge'
 import { textKey } from '../components/canvas/FindReplaceBar'
 
-export function useTextPages(document: domain.DocumentView | null, report: (reason: unknown) => void) {
+export function useTextPages(document: domain.DocumentView | null, report: (reason: unknown) => void, busy: boolean) {
   const [reading, setReading] = useState<{ id: string; pages: domain.TextBlock[][]; failed: boolean }>({ id: '', pages: [], failed: false })
   const id = document?.id, preview = document?.preview.id, count = document?.pageIds.length ?? 0
   useEffect(() => {
-    if (!id || !preview) return
+    if (!id || !preview || busy) return
     let active = true
     void (async () => {
       const pages: domain.TextBlock[][] = []
       let failed = false
       for (let i = 0; i < count && active; i++) {
         try {
-          pages.push(await TextPage(id, preview, i))
+          pages.push(await TextPage(id, preview, i) ?? [])
         } catch (reason) {
+          if (!active || /(?:context canceled|the edited page has changed)$/i.test(errorMessage(reason))) return
           pages.push([])
           failed = true
-          if (active) report(reason)
+          report(reason)
         }
         if (active) setReading({ id: preview, pages: [...pages], failed })
       }
     })()
     return () => { active = false }
-  }, [count, id, preview, report])
+  }, [busy, count, id, preview, report])
   const original = reading.id === preview ? reading.pages : undefined
   const pages = useMemo(() => {
     const edits = new Map((document?.textEdits ?? []).map(block => [textKey(block), block]))
