@@ -1,0 +1,102 @@
+version: '3'
+
+vars:
+  APP_NAME: Folio_V2
+  BIN_DIR: build/bin
+  ASSET_DIR: build/bin/assets
+  VERSION: '{{.RELEASE_TAG | default "dev"}}'
+  PRODUCT_VERSION: '{{.WINDOWS_VERSION | default "0.1.0"}}'
+
+tasks:
+  build:
+    cmds:
+      - task: frontend:build
+      - task: build:{{OS}}
+
+  frontend:install:
+    dir: frontend
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm ci
+
+  bindings:
+    cmds:
+      - node -e "require('node:fs').mkdirSync('frontend/dist', {recursive:true}); require('node:fs').closeSync(require('node:fs').openSync('frontend/dist/.gitkeep', 'a'))"
+      - wails3 generate bindings -ts
+
+  frontend:build:
+    cmds:
+      - task: frontend:install
+      - task: bindings
+      - npm --prefix frontend run build
+
+  frontend:dev:
+    dir: frontend
+    cmds:
+      - npm run dev -- --host 127.0.0.1 --port "{{.WAILS_VITE_PORT | default 9245}}" --strictPort
+
+  assets:
+    cmds:
+      - wails3 update build-assets -silent -config build/config.yml -name {{.APP_NAME}} -binaryname {{.APP_NAME}} -productversion {{.PRODUCT_VERSION}} -dir "{{.ASSET_DIR}}"
+
+  build:windows:
+    vars:
+      RESOURCE: 'folio_windows_{{ARCH}}.syso'
+    cmds:
+      - task: assets
+      - defer: node -e "require('node:fs').rmSync('{{.RESOURCE}}', {force:true})"
+      - >-
+        node -e "const fs = require('node:fs');
+        const path = process.argv[1];
+        const info = JSON.parse(fs.readFileSync(path, 'utf8'));
+        const version = info.fixed.file_version;
+        info.fixed.product_version = version;
+        info.info['0409'].FileVersion = version;
+        fs.writeFileSync(path, JSON.stringify(info));"
+        "{{.ASSET_DIR}}/windows/info.json"
+      - wails3 generate syso -arch {{ARCH}} -icon build/windows/icon.ico -manifest "{{.ASSET_DIR}}/windows/wails.exe.manifest" -info "{{.ASSET_DIR}}/windows/info.json" -out "{{.RESOURCE}}"
+      - task: build:native
+        vars:
+          BINARY: '{{.BIN_DIR}}/{{.APP_NAME}}.exe'
+
+  build:darwin:
+    vars:
+      BUNDLE: '{{.BIN_DIR}}/{{.APP_NAME}}.app/Contents'
+    cmds:
+      - task: assets
+      - mkdir -p "{{.BUNDLE}}/MacOS" "{{.BUNDLE}}/Resources"
+      - cp "{{.ASSET_DIR}}/darwin/Info{{if eq .DEV "true"}}.dev{{end}}.plist" "{{.BUNDLE}}/Info.plist"
+      - wails3 generate icons -input build/appicon.png -macfilename "{{.BUNDLE}}/Resources/icons.icns" -windowsfilename "{{.ASSET_DIR}}/windows/icon.ico"
+      - task: build:native
+        vars:
+          BINARY: '{{.BUNDLE}}/MacOS/{{.APP_NAME}}'
+
+  build:linux:
+    cmds:
+      - task: build:native
+        vars:
+          BINARY: '{{.BIN_DIR}}/{{.APP_NAME}}'
+
+  build:native:
+    internal: true
+    vars:
+      GO_TAGS: '{{if eq .DEV "true"}}{{.EXTRA_TAGS}}{{else}}production{{if .EXTRA_TAGS}},{{.EXTRA_TAGS}}{{end}}{{end}}'
+    cmds:
+      - go build {{if .GO_TAGS}}-tags "{{.GO_TAGS}}"{{end}} {{if ne .DEV "true"}}-trimpath{{end}} -ldflags "-X main.Version={{.VERSION}}{{if and (eq OS "windows") (ne .DEV "true")}} -H windowsgui -s -w{{end}}" -o "{{.BINARY}}" .
+
+  run:
+    cmds:
+      - '"./{{.BIN_DIR}}/{{.APP_NAME}}{{if eq OS "windows"}}.exe{{else if eq OS "darwin"}}.app/Contents/MacOS/{{.APP_NAME}}{{end}}"'
+
+  package:
+    platforms: [windows]
+    cmds:
+      - task: build
+      - node -e "require('node:fs').copyFileSync('build/windows/nsis/project.nsi', '{{.ASSET_DIR}}/windows/nsis/project.nsi')"
+      - node -e "require('node:fs').copyFileSync('build/windows/icon.ico', '{{.ASSET_DIR}}/windows/icon.ico')"
+      - wails3 generate webview2bootstrapper -dir "{{.ASSET_DIR}}/windows/nsis"
+      - >-
+        makensis '-DARG_WAILS_{{ARCH | upper}}_BINARY=..\..\..\{{.APP_NAME}}.exe'
+        '-DINSTALLER_OUTPUT=..\..\..\{{.APP_NAME}}-{{ARCH}}-installer.exe'
+        "{{.ASSET_DIR}}/windows/nsis/project.nsi"

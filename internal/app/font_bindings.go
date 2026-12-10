@@ -14,7 +14,7 @@ import (
 	"Folio_V2/internal/pdf"
 	"Folio_V2/internal/storage"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func (a *App) FontLibrary() ([]domain.FontPreview, error) {
@@ -101,14 +101,11 @@ func (a *App) compileFamily(family domain.HybridFontFamily, thickness float64, a
 }
 
 func (a *App) UploadStudioFont(aliases []string) (bool, error) {
-	select {
-	case <-a.ready:
-	case <-a.lifetime.Done():
-		return false, a.lifetime.Err()
-	}
-	path, err := runtime.OpenFileDialog(a.wailsCtx, runtime.OpenDialogOptions{
-		Title: "Upload Studio font", Filters: []runtime.FileFilter{{DisplayName: "OpenType and TrueType fonts (*.otf, *.ttf)", Pattern: "*.otf;*.ttf"}},
-	})
+	path, err := a.desktop.Dialog.OpenFile().
+		AttachToWindow(a.window).
+		SetTitle("Upload Studio font").
+		AddFilter("OpenType and TrueType fonts (*.otf, *.ttf)", "*.otf;*.ttf").
+		PromptForSingleSelection()
 	if err != nil || path == "" {
 		return false, err
 	}
@@ -192,14 +189,9 @@ func (a *App) downloadFontArchive(family string, assets []domain.FontAsset) (boo
 }
 
 func (a *App) saveFontDownload(name string, data []byte) (bool, error) {
-	select {
-	case <-a.ready:
-	case <-a.lifetime.Done():
-		return false, a.lifetime.Err()
-	}
-	path, err := runtime.SaveFileDialog(a.wailsCtx, runtime.SaveDialogOptions{
-		Title: "Download Studio font", DefaultFilename: safeName(name),
-	})
+	path, err := a.desktop.Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
+		Window: a.window, Title: "Download Studio font", Filename: safeName(name),
+	}).PromptForSingleSelection()
 	if err != nil || path == "" {
 		return false, err
 	}

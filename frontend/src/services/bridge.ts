@@ -1,16 +1,19 @@
-import { OnFileDrop, OnFileDropOff } from '../../wailsjs/runtime/runtime'
+import { Events } from '@wailsio/runtime'
+import '../../bindings/events'
+
 export {
   ApplyAssistantEdits, ApplyOverlays, ApplyText, AskAssistant, BeginGlyphSynthesis, CancelRender, ChoosePDF,
-  ConnectOpenRouter, DefaultPreferences, DeleteDraft, DeleteSignature, DeriveRegularFont, DisconnectOpenRouter,
+  ConnectOpenRouter, CopyText, DefaultPreferences, DeleteDraft, DeleteSignature, DeriveRegularFont, DisconnectOpenRouter,
   DownloadHybridFont, DownloadStudioFont, ExportFinalPDF, ExtractFontGlyphs, ExtractPages, FontAudit,
   FontCharacters, FontLibrary, GoToHistory, InstallUpdate, ListDrafts, ListSignatures, LoadSettings, MergePDF,
   OpenDraft, OpenFontDemo, OpenPDF, OpenRouterModels, OpenRouterStatus, OpenSample, PageAction, PickTextColor,
-  PreviewHybridFont, ReadyUpdate, RemoveStudioFont, RenameDocument, RenderPage, RenderThumbnail, ReopenFontFamily,
+  PreviewHybridFont, RemoveStudioFont, RenameDocument, RenderPage, RenderThumbnail, ReopenFontFamily,
   Samples, SaveDraft, SaveHybridFont, SaveSignature, SetOpenRouterModel, StopGlyphSynthesis, SynthesizeGlyphBatch,
   TextPage, UpdateSettings, UpdateStatus, UploadStudioFont,
-} from '../../wailsjs/go/app/App'
-export { domain, storage } from '../../wailsjs/go/models'
-export { ClipboardSetText, EventsOn } from '../../wailsjs/runtime/runtime'
+} from '../../bindings/Folio_V2/internal/app/app'
+export * as domain from '../../bindings/Folio_V2/internal/domain'
+export type * as storage from '../../bindings/Folio_V2/internal/storage'
+export { Events }
 
 let renderToken = 0
 
@@ -21,8 +24,7 @@ export function nextRenderToken() {
 }
 
 export function watchFileDrops(onDrop: (paths: string[]) => void) {
-  OnFileDrop((_x, _y, paths) => onDrop(paths), false)
-  return OnFileDropOff
+  return Events.On('folio:files-dropped', event => onDrop(event.data))
 }
 
 export function errorMessage(error: unknown) {

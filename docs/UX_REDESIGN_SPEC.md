@@ -42,14 +42,14 @@ Inspecteer de huidige instellingen van Folio_V2 (zowel in de Go-settings als de 
 
 ## 7. Architectuurregels
 - **Volg `AGENTS.md` strikt:** Alle grenzen, conventies en verboden uit `AGENTS.md` zijn leidend boven deze spec.
-- **Raak Go-kern en `frontend/wailsjs/` niet ongevraagd aan.**
+- **Raak de Go-kern niet ongevraagd aan. Bewerk gegenereerde bindings in `frontend/bindings/` nooit handmatig.**
 - **Strikt modulair:**
   - `frontend/src/components/layout/` — AppShell, TopMenuBar, ToolRail, DockviewWorkspace, StatusBar
   - `frontend/src/components/panels/` — Losse, zelfstandige panelen (elk paneel is een eigen module)
   - `frontend/src/components/ui/` — `shadcn/ui` basiscomponenten
-  - `frontend/src/services/` — Alle communicatie met `wailsjs/go/...` en Wails events (geen directe Wails-imports in UI-componenten)
+  - `frontend/src/services/` — Alle communicatie met de gegenereerde Go-bindings en Wails-events (geen directe Wails-imports in UI-componenten)
   - `frontend/src/store/` — Zustand stores (`useWorkspaceStore`, `useThemeStore`, etc.)
-- Zorg dat de app op elk moment foutloos bouwt en draait onder `wails dev`.
+- Zorg dat de app op elk moment foutloos bouwt en draait onder `wails3 dev`.
 
 ## 8. Werkwijze (Gefaseerd)
 Werk strikt in deze fases en vraag om akkoord na Fase 0:

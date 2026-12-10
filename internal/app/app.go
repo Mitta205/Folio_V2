@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"log"
+	"errors"
 	"runtime"
 	"sync"
 
@@ -12,12 +12,18 @@ import (
 	"Folio_V2/internal/storage"
 	"Folio_V2/internal/updater"
 
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+const (
+	MainWindow   = "main"
+	WindowWidth  = 1200
+	WindowHeight = 860
 )
 
 type App struct {
-	wailsCtx context.Context
-	ready    chan struct{}
+	desktop  *application.App
+	window   application.Window
 	lifetime context.Context
 	pdf      *pdf.Service
 	ai       *ai.Service
@@ -30,49 +36,52 @@ type App struct {
 	text     textResources
 }
 
-func New(renderer pdf.PageRenderer, version string) (*App, func(context.Context), func(context.Context)) {
-	lifetime, cancel := context.WithCancel(context.Background())
-	app := &App{
-		ready: make(chan struct{}), lifetime: lifetime, pdf: pdf.NewService(renderer),
+func New(renderer pdf.PageRenderer, version string) *App {
+	return &App{
+		pdf:   pdf.NewService(renderer),
 		store: storage.New(""), settings: domain.DefaultPreferences(), ai: ai.NewService(""),
 		updater: updater.NewService(), version: version,
 	}
-	app.lifetime = pdf.WithFontLibrary(app.lifetime, app.store.LoadFonts)
-	startup := func(ctx context.Context) {
-		app.wailsCtx = ctx
-		close(app.ready)
-		if runtime.GOOS == "windows" && version != "dev" {
-			go app.checkForUpdate(ctx)
-		}
-	}
-	shutdown := func(context.Context) {
-		cancel()
-		if err := app.updater.Discard(); err != nil {
-			log.Print(err)
-		}
-		app.mu.Lock()
-		defer app.mu.Unlock()
-		if err := app.flushDraft(); err != nil {
-			log.Print(err)
-		}
-	}
-	return app, startup, shutdown
 }
 
-func (a *App) checkForUpdate(ctx context.Context) {
-	ready, err := a.updater.Check(a.lifetime, a.version, func() {
-		if a.lifetime.Err() == nil {
-			wailsruntime.EventsEmit(ctx, "updater:status")
-		}
-	})
-	if err != nil {
-		if a.lifetime.Err() == nil {
-			log.Printf("update check: %v", err)
-		}
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	a.desktop = application.Get()
+	window, ok := a.desktop.Window.GetByName(MainWindow)
+	if !ok {
+		return errors.New("Folio main window is unavailable")
+	}
+	a.window = window
+	fitStartupWindow(window, a.desktop.Screen.GetPrimary())
+	a.lifetime = pdf.WithFontLibrary(ctx, a.store.LoadFonts)
+	if runtime.GOOS == "windows" && a.version != "dev" {
+		go a.checkForUpdate()
+	}
+	return nil
+}
+
+func fitStartupWindow(window application.Window, screen *application.Screen) {
+	if screen == nil || screen.WorkArea.Width <= 0 || screen.WorkArea.Height <= 0 {
 		return
 	}
-	if ready != "" && a.lifetime.Err() == nil {
-		wailsruntime.EventsEmit(ctx, "updater:ready", ready)
+	window.SetSize(min(WindowWidth, screen.WorkArea.Width), min(WindowHeight, screen.WorkArea.Height))
+	window.SetScreen(screen)
+}
+
+func (a *App) ServiceShutdown() error {
+	discardErr := a.updater.Discard()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return errors.Join(discardErr, a.flushDraft())
+}
+
+func (a *App) checkForUpdate() {
+	_, err := a.updater.Check(a.lifetime, a.version, func() {
+		if a.lifetime.Err() == nil {
+			a.desktop.Event.Emit("updater:status")
+		}
+	})
+	if err != nil && a.lifetime.Err() == nil {
+		a.desktop.Logger.Error("Update check failed", "error", err)
 	}
 }
 
@@ -93,22 +102,17 @@ func (a *App) UpdateStatus() updater.Status {
 	return status
 }
 
-func (a *App) ReadyUpdate() string {
-	return a.updater.ReadyVersion()
-}
-
 func (a *App) InstallUpdate() error {
-	<-a.ready
 	if err := a.updater.Install(); err != nil {
-		log.Printf("install update: %v", err)
+		a.desktop.Logger.Error("Install update failed", "error", err)
 		return err
 	}
-	wailsruntime.Quit(a.wailsCtx)
+	a.desktop.Quit()
 	return nil
 }
 
-func (a *App) DefaultSettings() domain.StudioSettings {
-	return domain.DefaultSettings()
+func (a *App) CopyText(text string) bool {
+	return application.InvokeSyncWithResult(func() bool { return a.desktop.Clipboard.SetText(text) })
 }
 
 func (a *App) DefaultPreferences() domain.StudioPreferences {

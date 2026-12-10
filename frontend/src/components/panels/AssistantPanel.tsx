@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, BotMessageSquare, ChevronDown, Copy, MapPin, Sparkles } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { toast } from 'sonner'
-import { ApplyAssistantEdits, ApplyOverlays, AskAssistant, ClipboardSetText, domain, errorMessage } from '../../services/bridge'
+import { ApplyAssistantEdits, ApplyOverlays, AskAssistant, CopyText, domain, errorMessage } from '../../services/bridge'
 import { useTranslation } from '../../hooks/useSettings'
 import type { RunDocument } from '../../hooks/useDocument'
 import { useAssistantTurns, type AssistantMode, type AssistantTurn } from '../../store/assistant'
@@ -135,7 +135,7 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
           {summary && <div className="folio-turn-answer">
             <p>{summary}</p>
             <div className="folio-turn-actions">
-              <IconButton label={t('Copy answer', 'Antwoord kopiëren')} onClick={() => void ClipboardSetText(summary)
+              <IconButton label={t('Copy answer', 'Antwoord kopiëren')} onClick={() => void CopyText(summary)
                 .then(ok => { if (!ok) throw new Error(t('Copy failed', 'Kopiëren mislukt')); toast.success(t('Copied', 'Gekopieerd')) })
                 .catch(reason => toast.error(errorMessage(reason)))}><Copy /></IconButton>
               <IconButton label={t('Pin as sticky note', 'Als plaknotitie vastzetten')} disabled={busy || !document.pageIds.includes(turn.pageId ?? '')}

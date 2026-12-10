@@ -1,19 +1,10 @@
-# README
+# Folio — PDF studio
 
-## About
+Folio gebruikt Wails 3.0.0, Go 1.26 of nieuwer en een React-frontend. Installeer de bijbehorende CLI met `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0`.
 
-This is the official Wails React-TS template.
+- `wails3 dev` start Folio met Vite en herlaadt bij wijzigingen.
+- `wails3 build` bouwt de desktopapp naar `build/bin/`.
+- `wails3 package` maakt op Windows een NSIS-installer. Hiervoor moet `makensis` op het pad staan.
+- `wails3 task bindings` genereert de TypeScript-bindings in `frontend/bindings/`.
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
-
-## Live Development
-
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
-
-## Building
-
-To build a redistributable, production mode package, use `wails build`.
+De releaseworkflow levert het versienummer uit de Git-tag door aan de app, de Windows-binary en de installer. De bouw- en ontwikkelconfiguratie staat in [build/config.yml](build/config.yml) en [Taskfile.yml](Taskfile.yml).

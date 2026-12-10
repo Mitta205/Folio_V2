@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useTranslation } from '../../hooks/useSettings'
 import {
   BeginGlyphSynthesis, DeriveRegularFont, DownloadHybridFont, DownloadStudioFont, ExtractFontGlyphs, FontCharacters,
-  PreviewHybridFont, ReopenFontFamily, SaveHybridFont, StopGlyphSynthesis, SynthesizeGlyphBatch, domain, EventsOn,
+  PreviewHybridFont, ReopenFontFamily, SaveHybridFont, StopGlyphSynthesis, SynthesizeGlyphBatch, domain, Events,
 } from '../../services/bridge'
 import { AIModelPicker, OpenRouterConnection, useOpenRouter } from '../inspector/OpenRouterControls'
 import { fontStyleLabel, studioFontFace, type StudioFonts } from '../panels/FontsPanel'
@@ -112,7 +112,7 @@ export function ForgeFamily({ studio, family, preview, stored, report, entry, hi
     let unsubscribe: (() => void) | undefined
     try {
       job.id = await BeginGlyphSynthesis()
-      unsubscribe = EventsOn(`folio:glyph-progress:${job.id}`, (count: unknown) => {
+      unsubscribe = Events.On(`folio:glyph-progress:${job.id}`, ({ data: count }) => {
         if (typeof count === 'number' && !job.stopped) setProgress(current => current &&
           { ...current, finished: Math.min(current.total, current.finished + count) })
       })

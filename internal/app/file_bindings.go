@@ -12,21 +12,15 @@ import (
 	"Folio_V2/internal/pdf"
 	"Folio_V2/internal/storage"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func (a *App) ChoosePDF() (string, error) {
-	select {
-	case <-a.ready:
-	case <-a.lifetime.Done():
-		return "", a.lifetime.Err()
-	}
-	path, err := runtime.OpenFileDialog(a.wailsCtx, runtime.OpenDialogOptions{
-		Title: "Open PDF",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "PDF documents (*.pdf)", Pattern: "*.pdf"},
-		},
-	})
+	path, err := a.desktop.Dialog.OpenFile().
+		AttachToWindow(a.window).
+		SetTitle("Open PDF").
+		AddFilter("PDF documents (*.pdf)", "*.pdf").
+		PromptForSingleSelection()
 	if err != nil {
 		return "", fmt.Errorf("open file dialog: %w", err)
 	}
@@ -188,16 +182,10 @@ func (a *App) ExportFinalPDF(id string) (bool, error) {
 }
 
 func (a *App) savePDF(state domain.DocumentState, pages []domain.PageRef, sources map[string][]byte, title, filename string) (bool, error) {
-	select {
-	case <-a.ready:
-	case <-a.lifetime.Done():
-		return false, a.lifetime.Err()
-	}
-	path, err := runtime.SaveFileDialog(a.wailsCtx, runtime.SaveDialogOptions{
-		Title:           title,
-		DefaultFilename: filename,
-		Filters:         []runtime.FileFilter{{DisplayName: "PDF documents (*.pdf)", Pattern: "*.pdf"}},
-	})
+	path, err := a.desktop.Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
+		Window: a.window, Title: title, Filename: filename,
+		Filters: []application.FileFilter{{DisplayName: "PDF documents (*.pdf)", Pattern: "*.pdf"}},
+	}).PromptForSingleSelection()
 	if err != nil || path == "" {
 		return false, err
 	}

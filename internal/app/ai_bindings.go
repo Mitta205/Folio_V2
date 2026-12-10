@@ -5,8 +5,6 @@ import (
 	"slices"
 
 	"Folio_V2/internal/domain"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 func (a *App) OpenRouterStatus() (domain.OpenRouterStatus, error) {
@@ -14,16 +12,13 @@ func (a *App) OpenRouterStatus() (domain.OpenRouterStatus, error) {
 }
 
 func (a *App) ConnectOpenRouter() (domain.OpenRouterStatus, error) {
-	select {
-	case <-a.ready:
-	case <-a.lifetime.Done():
-		return domain.OpenRouterStatus{}, a.lifetime.Err()
-	}
 	url, err := a.ai.BeginOAuth(a.lifetime)
 	if err != nil {
 		return domain.OpenRouterStatus{}, err
 	}
-	runtime.BrowserOpenURL(a.wailsCtx, url)
+	if err := a.desktop.Browser.OpenURL(url); err != nil {
+		return domain.OpenRouterStatus{}, fmt.Errorf("open OpenRouter sign-in: %w", err)
+	}
 	return a.ai.Status()
 }
 
@@ -118,7 +113,7 @@ func (a *App) StopGlyphSynthesis(id string) {
 func (a *App) SynthesizeGlyphBatch(id string, request domain.GlyphSynthesisRequest, family domain.HybridFontFamily) ([]domain.RetrievedGlyph, error) {
 	glyphs, err := a.ai.Synthesize(id, request, family)
 	if err == nil {
-		runtime.EventsEmit(a.wailsCtx, "folio:glyph-progress:"+id, len(request.Characters))
+		a.desktop.Event.Emit("folio:glyph-progress:"+id, len(request.Characters))
 	}
 	return glyphs, err
 }

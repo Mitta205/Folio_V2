@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronUp } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { toast } from 'sonner'
-import { errorMessage, EventsOn, InstallUpdate, UpdateStatus } from '../../services/bridge'
+import { errorMessage, Events, InstallUpdate, UpdateStatus } from '../../services/bridge'
 import { useTranslation } from '../../hooks/useSettings'
 import { Button } from '../ui/button'
 
@@ -42,7 +42,7 @@ export function UpdateIndicator() {
         if (active && current === request) setReadError(errorMessage(reason))
       }
     }
-    const unsubscribe = EventsOn('updater:status', () => void refresh())
+    const unsubscribe = Events.On('updater:status', () => void refresh())
     void refresh()
     return () => { active = false; unsubscribe() }
   }, [])
