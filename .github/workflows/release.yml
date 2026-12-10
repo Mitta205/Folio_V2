@@ -29,7 +29,20 @@ jobs:
         run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
       - name: Install NSIS
-        run: choco install nsis -y
+        shell: pwsh
+        run: |
+          choco install nsis -y
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+          $nsisPath = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          $makensis = Get-ChildItem -LiteralPath $nsisPath -Filter 'makensis.exe' -File -Recurse |
+            Select-Object -First 1
+          if (-not $makensis) {
+            throw "makensis.exe was not found in '$nsisPath'."
+          }
+          $makensis.DirectoryName >> $env:GITHUB_PATH
 
       - name: Build Windows Installer
         shell: pwsh
@@ -62,4 +75,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: build/bin/*-installer.exe
+          fail_on_unmatched_files: true
           generate_release_notes: true
