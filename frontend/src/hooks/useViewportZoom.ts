@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { resetCanvasInsets } from './canvasDockPosition'
 
 export const minZoom = 0.4
 export const maxZoom = 2.5
@@ -39,10 +40,29 @@ export function useViewportZoom(zoomStep = 0.15) {
 
   const reset = useCallback(() => changeZoom(defaultZoom), [changeZoom])
 
+  const centerPage = useCallback((index: number) => {
+    const stage = viewport.current
+    const paper = stage?.querySelector('.page-stack')?.children[index]?.querySelector('.page-paper')
+    if (!stage || !paper) return
+    resetCanvasInsets(stage)
+    const bounds = stage.getBoundingClientRect()
+    const page = paper.getBoundingClientRect()
+    stage.scrollTo(
+      stage.scrollLeft + page.left - bounds.left + (page.width - stage.clientWidth) / 2,
+      stage.scrollTop + page.top - bounds.top + (page.height - stage.clientHeight) / 2,
+    )
+    stage.focus({ preventScroll: true })
+  }, [])
+
   const fitWidth = useCallback((width: number) => {
     const stage = viewport.current
     if (!stage || width <= 0) return
-    const gutter = Number.parseFloat(getComputedStyle(stage).getPropertyValue('--stage-gutter'))
+    const styles = getComputedStyle(stage)
+    const gutter = Number.parseFloat(styles.getPropertyValue('--stage-gutter'))
+    const topInset = parseFloat(styles.getPropertyValue('--folio-dock-inset-top')) || 0
+    const top = stage.scrollTop - topInset
+    resetCanvasInsets(stage)
+    stage.scrollTop = top
     const fit = (stage.clientWidth - 2 * gutter) / width
     changeZoom(Math.floor(fit * 100) / 100)
     if (anchor.current) anchor.current.x = 0.5
@@ -61,7 +81,7 @@ export function useViewportZoom(zoomStep = 0.15) {
     stage?.addEventListener('wheel', wheel, { passive: false })
   }, [wheel])
 
-  return { viewport, attachViewport, zoom, step, reset, fitWidth, changeZoom }
+  return { viewport, attachViewport, zoom, step, reset, fitWidth, changeZoom, centerPage }
 }
 
 export function useDeviceScale() {

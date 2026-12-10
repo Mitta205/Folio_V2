@@ -1,6 +1,7 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
-import { RenderThumbnail } from '../../services/bridge'
+import { errorMessage, RenderThumbnail } from '../../services/bridge'
+import { toast } from 'sonner'
 import type { domain } from '../../services/bridge'
 import type { PageOperation } from '../../hooks/useDocument'
 import { ContextMenu, DropdownMenu } from 'radix-ui'
@@ -38,7 +39,13 @@ function PageThumbnail({ preview, index }: { preview: string; index: number }) {
       observer.disconnect()
       void RenderThumbnail(preview, index).then(
         (url) => { if (active && url) setResult({ key, url }) },
-        () => { if (active) setResult({ key, url: '' }) },
+        (reason: unknown) => {
+          if (!active) return
+          setResult({ key, url: '' })
+          toast.error(t(`Preview for page ${index + 1} is unavailable.`, `Voorbeeld van pagina ${index + 1} is niet beschikbaar.`), {
+            description: errorMessage(reason), id: `thumbnail-${key}`,
+          })
+        },
       )
     }, { rootMargin: '160px' })
     observer.observe(element)
@@ -46,7 +53,7 @@ function PageThumbnail({ preview, index }: { preview: string; index: number }) {
       active = false
       observer.disconnect()
     }
-  }, [index, key, preview])
+  }, [index, key, preview, t])
 
   return (
     <div className="folio-page-thumbnail" ref={ref}>

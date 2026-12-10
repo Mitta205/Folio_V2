@@ -1,6 +1,8 @@
 import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
+import { toast } from 'sonner'
+import type { PagePreviewCache } from '../../hooks/pagePreviewCache'
 import type { domain } from '../../services/bridge'
 import { CancelRender, RenderPage, errorMessage, nextRenderToken } from '../../services/bridge'
 
@@ -10,6 +12,7 @@ type Props = {
   viewport: RefObject<HTMLElement | null>
   zoom: number
   dpr: number
+  cache: PagePreviewCache
   children?: ReactNode
 }
 
@@ -29,7 +32,7 @@ async function preparePreview(url: string) {
 
 const dimension = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
-export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: Props) {
+export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, children }: Props) {
   const t = useTranslation()
   const figure = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -39,6 +42,7 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const pageNumber = page.index + 1
 
   useEffect(() => {
     const element = figure.current
@@ -62,18 +66,26 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
       return
     }
 
+    const cached = cache.get(page.index)
     const current = nextRenderToken()
     token.current = current
     let pending = false
+    const fail = (message: string) => {
+      setError(message)
+      toast.error(t(`Could not render page ${pageNumber}.`, `Pagina ${pageNumber} kon niet worden geladen.`), {
+        description: message, id: `page-preview-${documentId}-${page.index}`,
+      })
+    }
     const render = async () => {
       requested.current = true
       setError('')
-      pending = true
       try {
-        const url = await RenderPage(documentId, page.index, current, zoom, dpr)
+        pending = cached === undefined
+        const url = cached ?? await RenderPage(documentId, page.index, current, zoom, dpr)
+        pending = false
         if (current !== token.current) return
         if (!url) {
-          setError(t('Page rendering was interrupted.', 'Het laden van de pagina is onderbroken.'))
+          fail(t('Page rendering was interrupted.', 'Het laden van de pagina is onderbroken.'))
           return
         }
         const buffer = await preparePreview(url)
@@ -84,28 +96,30 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, children }: P
         visibleCanvas.width = buffer.width
         visibleCanvas.height = buffer.height
         context.drawImage(buffer, 0, 0)
+        cache.set(page.index, url)
         setReady(true)
       } catch (reason) {
-        if (current === token.current) setError(errorMessage(reason))
+        if (current === token.current) fail(errorMessage(reason))
       } finally {
         pending = false
       }
     }
 
-    const timer = requested.current ? window.setTimeout(() => void render(), 75) : undefined
+    const timer = !cached && requested.current ? window.setTimeout(() => void render(), 75) : undefined
     if (timer === undefined) void render()
     return () => {
       token.current = 0
       window.clearTimeout(timer)
       if (pending) {
         void CancelRender(documentId, page.index, current).catch((reason: unknown) => {
-          console.error(errorMessage(reason))
+          toast.error(t('Could not cancel page rendering.', 'Het laden van de pagina kon niet worden geannuleerd.'), {
+            description: errorMessage(reason), id: 'cancel-page-render',
+          })
         })
       }
     }
-  }, [near, documentId, page.index, zoom, dpr, retry, t])
+  }, [cache, near, documentId, page.index, pageNumber, zoom, dpr, retry, t])
 
-  const pageNumber = page.index + 1
   return (
     <figure className="page-sheet" ref={figure}>
       <div className="page-paper" style={{ width: page.widthPt * zoom, height: page.heightPt * zoom }}>

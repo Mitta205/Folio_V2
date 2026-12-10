@@ -57,7 +57,10 @@ func TestCheck(t *testing.T) {
 					return nil, fmt.Errorf("unexpected request: %s", request.URL)
 				}
 			})
-			version, err := s.Check(context.Background(), test.current)
+			var snapshots []Status
+			version, err := s.Check(context.Background(), test.current, func() {
+				snapshots = append(snapshots, s.Status())
+			})
 			if (err != nil) != test.wantError || requests != test.requests {
 				t.Fatalf("Check = %q, %v with %d requests", version, err, requests)
 			}
@@ -72,6 +75,7 @@ func TestCheck(t *testing.T) {
 			if version != wantVersion || s.ReadyVersion() != wantVersion {
 				t.Fatalf("Check = %q, ReadyVersion = %q, want %q", version, s.ReadyVersion(), wantVersion)
 			}
+			checkSnapshots(t, snapshots, test.current, wantVersion, test.wantError)
 			if err := s.Discard(); err != nil {
 				t.Fatal(err)
 			}
@@ -80,6 +84,44 @@ func TestCheck(t *testing.T) {
 				t.Fatalf("temporary installer directory = %v, %v", files, err)
 			}
 		})
+	}
+}
+
+func checkSnapshots(t *testing.T, snapshots []Status, current, version string, failed bool) {
+	t.Helper()
+	if current == "dev" {
+		if len(snapshots) != 0 {
+			t.Fatalf("development build reported update states: %+v", snapshots)
+		}
+		return
+	}
+	if len(snapshots) < 2 || snapshots[0].Phase != "checking" || snapshots[0].Version != current {
+		t.Fatalf("missing initial check status: %+v", snapshots)
+	}
+	last := snapshots[len(snapshots)-1]
+	switch {
+	case failed:
+		if last.Phase != "error" || last.Error == "" {
+			t.Fatalf("missing update failure: %+v", last)
+		}
+	case version != "":
+		if last.Phase != "ready" || last.AvailableVersion != version || last.Percent != 100 {
+			t.Fatalf("missing ready update: %+v", last)
+		}
+		previous := -1
+		for _, snapshot := range snapshots[1 : len(snapshots)-1] {
+			if snapshot.Phase != "downloading" || snapshot.Percent <= previous {
+				t.Fatalf("invalid update progress: %+v", snapshots)
+			}
+			previous = snapshot.Percent
+		}
+		if previous != 100 {
+			t.Fatalf("download never reached 100%%: %+v", snapshots)
+		}
+	default:
+		if last.Phase != "current" {
+			t.Fatalf("missing up-to-date status: %+v", last)
+		}
 	}
 }
 

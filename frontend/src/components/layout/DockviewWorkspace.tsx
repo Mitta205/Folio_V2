@@ -62,7 +62,7 @@ export function DockviewWorkspace({ panels }: { panels: PanelContents }) {
     }
     refresh()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const flush = () => saveLayout(api)
+    const flush = () => saveLayout(api, t)
     const changes = () => {
       refresh()
       clearTimeout(timer)
@@ -75,7 +75,7 @@ export function DockviewWorkspace({ panels }: { panels: PanelContents }) {
       subscriptions.forEach(subscription => subscription.dispose())
       window.removeEventListener('pagehide', flush)
     }
-  }, [api])
+  }, [api, t])
 
   useEffect(() => {
     for (const panel of api?.panels ?? []) panel.api.setTitle(panelTitle(panel.id, t))

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { BotMessageSquare, Download, FileText, FolderOpen, Save, TypeOutline } from 'lucide-react'
+import { BotMessageSquare, Download, FileText, FolderOpen, Save, Settings, TypeOutline } from 'lucide-react'
 import { Menubar } from 'radix-ui'
 import { Button, IconButton } from '../ui/button'
 import { MenuLabel, type MenuAction } from '../ui/menu'
@@ -18,10 +18,12 @@ type Props = {
   exportPDF: () => void
   assistant: () => void
   forge: () => void
+  settings: () => void
+  settingsReady: boolean
   toolSettings: ReactNode
 }
 
-export function TopMenuBar({ menus, title, busy, status, open, save, rename, exportPDF, assistant, forge, toolSettings }: Props) {
+export function TopMenuBar({ menus, title, busy, status, open, save, rename, exportPDF, assistant, forge, settings, settingsReady, toolSettings }: Props) {
   const t = useTranslation()
   const [name, setName] = useState('')
   const [editing, setEditing] = useState(false)
@@ -47,6 +49,9 @@ export function TopMenuBar({ menus, title, busy, status, open, save, rename, exp
           </Menubar.Portal>
         </Menubar.Menu>)}
       </Menubar.Root>
+      <Button variant="ghost" size="compact" className="folio-menu-trigger" disabled={!settingsReady} onClick={settings}>
+        <Settings />{t('Settings', 'Instellingen')}
+      </Button>
       <div className="folio-document-name">
         {editing && title ? <input autoFocus aria-label={t('Document name', 'Documentnaam')} value={name}
           onFocus={event => event.currentTarget.select()} onChange={event => setName(event.target.value)} onBlur={() => closeTitle(true)}

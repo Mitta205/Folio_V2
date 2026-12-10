@@ -6,6 +6,7 @@ import { withTextColor, type ColorTarget } from '../components/inspector/TextFor
 import type { ToolMode } from '../store/workspace'
 import type { useDocument } from './useDocument'
 import { useTextPages } from './useTextPages'
+import { useAssistantThread } from '../store/assistant'
 
 export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode: ToolMode, viewport: RefObject<HTMLElement | null>) {
   const { document, run, report, busy } = workspace
@@ -14,7 +15,9 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
   const [selection, select] = useState('')
   const [find, setFind] = useState(0)
   const [marks, setMarks] = useState<FindMarks>({ keys: new Set() })
-  const [assistantMark, setAssistantMark] = useState('')
+  const assistantTurns = useAssistantThread(document?.id)
+  const assistant = useMemo(() => new Set(assistantTurns.flatMap(turn =>
+    turn.result?.edits.map(edit => edit.blockId) ?? [])), [assistantTurns])
   const [picker, setPicker] = useState<ColorTarget>()
   const [sampled, setSampled] = useState('')
   const [recent, setRecent] = useState<string[]>([])
@@ -37,7 +40,6 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
   useEffect(() => {
     select('')
     setFind(0)
-    setAssistantMark('')
   }, [document?.id])
 
   const apply = (action: TextAction, blocks: domain.TextBlock[]) => {
@@ -59,7 +61,7 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
       if (commit) { cancelPick(); color(picker, hex) }
       else setSampled(hex)
     }).catch((reason: unknown) => {
-      if (commit && request === pickRequest.current) { pickCommit.current = false; report(reason) }
+      if (request === pickRequest.current) { pickCommit.current = false; report(reason) }
     })
   }
   const navigate = useCallback((key: string, focus = false) => {
@@ -69,9 +71,9 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
   }, [viewport])
 
   return {
-    ...text, selection, select, selected, find, setFind, setMarks, setAssistantMark, picker, sampled, recent,
+    ...text, selection, select, selected, find, setFind, setMarks, picker, sampled, recent,
     textPreview, fonts, cancelPick, apply, style, color, pick, navigate,
-    marks: assistantMark ? { ...marks, active: assistantMark } : marks,
+    marks: { ...marks, assistant },
     pickColor: (target: ColorTarget) => { setSampled(''); setPicker(target) },
     previewStyle: (block: domain.TextBlock) => setTextPreview(reflowBlock(block)),
   }

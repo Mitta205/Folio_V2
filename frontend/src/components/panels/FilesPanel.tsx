@@ -1,5 +1,5 @@
 import { useTranslation } from '../../hooks/useSettings'
-import type { domain, storage } from '../../services/bridge'
+import type { storage } from '../../services/bridge'
 
 export type FileControls = {
   busy: boolean
@@ -9,8 +9,6 @@ export type FileControls = {
   merge: () => void
   openDraft: (id: string) => void
   deleteDraft: (id: string) => void
-  samples: domain.SampleDescriptor[]
-  openSample: (id: string) => void
 }
 
 export function FilesPanel(props: FileControls) {
@@ -31,10 +29,6 @@ export function FilesPanel(props: FileControls) {
             onClick={() => props.deleteDraft(draft.id)}>×</button>}
         </div>
       ))}
-      {!!props.samples.length && <h2>{t('Examples', 'Voorbeelden')}</h2>}
-      {props.samples.map(sample => <button key={sample.id} className="control folio-file-card" disabled={props.busy}
-        onClick={() => props.openSample(sample.id)}><strong>{sample.title}</strong>
-        <span>{sample.pageCount} {t('pages', 'pagina’s')}</span></button>)}
     </div>
   )
 }

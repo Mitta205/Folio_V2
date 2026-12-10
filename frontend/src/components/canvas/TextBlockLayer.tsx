@@ -18,7 +18,7 @@ type Props = {
   zoom: number
   tool: EditTool
   busy: boolean
-  marks: FindMarks
+  marks: FindMarks & { assistant: ReadonlySet<string> }
   colorPreview?: domain.TextBlock
   picking: boolean
   onSelect: (key: string) => void
@@ -210,7 +210,7 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
       const isSelected = editable && !picking && id === selected
       const active = marks.active === id, hit = marks.keys.has(id)
       const shown = block.isModified && (block.text || editing)
-      return <div key={id} className="folio-text-block" style={scaleRect(block.rect, zoom)}
+      return <div key={id} className="folio-text-block" data-assistant-review={marks.assistant.has(id) || undefined} style={scaleRect(block.rect, zoom)}
         data-text-key={id} data-selected={isSelected} data-match={active ? 'active' : hit ? 'yes' : undefined}
         tabIndex={editable && !picking && !editing ? 0 : undefined} aria-label={editing ? undefined : block.text || t('Empty text block', 'Leeg tekstblok')}
         role={editable && !picking && !editing ? 'button' : undefined}

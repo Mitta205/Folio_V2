@@ -2,17 +2,31 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Command } from 'cmdk'
 import { Popover } from 'radix-ui'
 import { ChevronDown } from 'lucide-react'
+import { toast } from 'sonner'
 import { useTranslation } from '../../hooks/useSettings'
 import { ConnectOpenRouter, DisconnectOpenRouter, OpenRouterModels, OpenRouterStatus, errorMessage, type domain } from '../../services/bridge'
 import { Button } from '../ui/button'
 
 export function useOpenRouter(visible = true) {
+  const t = useTranslation()
   const [status, setStatus] = useState<domain.OpenRouterStatus>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const lastError = useRef('')
+  const report = useCallback((message: string) => {
+    if (message && message !== lastError.current) {
+      toast.error(t('OpenRouter connection failed.', 'De OpenRouter-verbinding is mislukt.'), {
+        description: message, id: 'openrouter-connection',
+      })
+    }
+    lastError.current = message
+  }, [t])
   const refresh = useCallback(() => OpenRouterStatus().then(value => {
-    setStatus(value); setError('')
-  }).catch(reason => setError(errorMessage(reason))), [])
+    setStatus(value); setError(''); report(value.error)
+  }).catch(reason => {
+    const message = errorMessage(reason)
+    setError(message); report(message)
+  }), [report])
   useEffect(() => { if (visible) void refresh() }, [refresh, visible])
   useEffect(() => {
     if (!status?.callbackUrl) return
@@ -22,8 +36,14 @@ export function useOpenRouter(visible = true) {
   const change = async (action: typeof ConnectOpenRouter) => {
     setPending(true)
     setError('')
-    try { setStatus(await action()) }
-    catch (reason) { setError(errorMessage(reason)) }
+    report('')
+    try {
+      const value = await action()
+      setStatus(value); report(value.error)
+    } catch (reason) {
+      const message = errorMessage(reason)
+      setError(message); report(message)
+    }
     finally { setPending(false) }
   }
   return { status, error, pending, refresh, change }
@@ -75,7 +95,12 @@ export function AIModelPicker({ value, label, recommended, disabled, onChange }:
     void OpenRouterModels().then(value => {
       if (request.current === id) setModels(value)
     }).catch((reason: unknown) => {
-      if (request.current === id) setError(errorMessage(reason))
+      if (request.current !== id) return
+      const message = errorMessage(reason)
+      setError(message)
+      toast.error(t('Could not load OpenRouter models.', 'De OpenRouter-modellen konden niet worden geladen.'), {
+        description: message, id: 'openrouter-models',
+      })
     })
   }
   const active = models?.find(model => model.id === value)

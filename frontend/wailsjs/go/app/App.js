@@ -210,6 +210,10 @@ export function UpdateSettings(arg1) {
   return window['go']['app']['App']['UpdateSettings'](arg1);
 }
 
+export function UpdateStatus() {
+  return window['go']['app']['App']['UpdateStatus']();
+}
+
 export function UploadStudioFont(arg1) {
   return window['go']['app']['App']['UploadStudioFont'](arg1);
 }

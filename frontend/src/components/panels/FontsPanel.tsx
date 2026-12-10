@@ -57,8 +57,7 @@ export function useStudioFonts(preview: string | undefined, report: (reason: unk
     for (const asset of library) {
       const { family, name, aliases } = asset.font
       for (const alias of new Set([family, name, ...(aliases ?? [])])) {
-        const face = studioFontFace(asset, alias)
-        void face.load().then(loaded => {
+        void Promise.resolve().then(() => studioFontFace(asset, alias).load()).then(loaded => {
           if (!active) return
           document.fonts.add(loaded)
           registered.push(loaded)

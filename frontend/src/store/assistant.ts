@@ -1,11 +1,10 @@
 import { create } from 'zustand'
 import type { domain } from '../services/bridge'
 
-export type AssistantMode = 'ask' | 'edit'
+export type AssistantMode = 'auto' | 'ask' | 'edit'
 export type AssistantTurn = {
   id: string
   instruction: string
-  mode: AssistantMode
   context: string
   pageId?: string
   pending: boolean
@@ -31,8 +30,12 @@ const useSession = create<State>(set => ({
   })),
 }))
 
+export function useAssistantThread(document?: string) {
+  return useSession(state => state.byDocument[document ?? ''] ?? emptyTurns)
+}
+
 export function useAssistantTurns(document: string) {
-  const turns = useSession(state => state.byDocument[document] ?? emptyTurns)
+  const turns = useAssistantThread(document)
   return {
     turns, pending: turns.some(turn => turn.pending),
     begin: (turn: AssistantTurn) => useSession.getState().begin(document, turn),

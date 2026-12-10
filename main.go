@@ -32,7 +32,7 @@ func main() {
 
 	studio, startup, shutdown := app.New(renderer, Version)
 	err = wails.Run(&options.App{
-		Title: "Folio — Precision PDF Studio",
+		Title: "Folio - PDF studio",
 		Width: 1200, Height: 860, MinWidth: 640, MinHeight: 420,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 238, G: 240, B: 244, A: 255},

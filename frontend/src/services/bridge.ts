@@ -7,7 +7,7 @@ export {
   OpenDraft, OpenFontDemo, OpenPDF, OpenRouterModels, OpenRouterStatus, OpenSample, PageAction, PickTextColor,
   PreviewHybridFont, ReadyUpdate, RemoveStudioFont, RenameDocument, RenderPage, RenderThumbnail, ReopenFontFamily,
   Samples, SaveDraft, SaveHybridFont, SaveSignature, SetOpenRouterModel, StopGlyphSynthesis, SynthesizeGlyphBatch,
-  TextPage, UpdateSettings, UploadStudioFont,
+  TextPage, UpdateSettings, UpdateStatus, UploadStudioFont,
 } from '../../wailsjs/go/app/App'
 export { domain, storage } from '../../wailsjs/go/models'
 export { ClipboardSetText, EventsOn } from '../../wailsjs/runtime/runtime'

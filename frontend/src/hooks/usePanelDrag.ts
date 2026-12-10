@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Box, DockviewApi, DockviewGroupPanel, DockviewPanelApi } from 'dockview-react'
 import { documentPanel, isPanelMinimized } from '../components/layout/panelLayout'
+import { preserveCanvasPosition } from './canvasDockPosition'
 
 type Side = 'left' | 'right' | 'top' | 'bottom'
 type Drop = { box: Box; side?: Side; group?: DockviewGroupPanel }
@@ -61,6 +62,31 @@ function dropTarget(event: PointerEvent, root: DOMRect, drag: Drag, container: D
     top: snap(y - 15, root.height - height, topGuides) } }
 }
 
+function floatPanel(panel: DockviewPanelApi, container: DockviewApi, box: Box) {
+  const documentGroup = container.getPanel(documentPanel)?.group
+  const viewport = documentGroup?.element.getBoundingClientRect()
+  const peers = panel.location.type === 'grid' && viewport ? container.groups
+    .filter(group => group !== panel.group && group !== documentGroup && group.api.location.type === 'grid' && group.api.isVisible)
+    .map(group => ({ group, before: group.element.getBoundingClientRect() })) : []
+
+  container.addFloatingGroup(panel.group, { x: box.left, y: box.top, width: box.width, height: box.height })
+  if (!viewport) return
+  // Dockview redistributes the empty space across the remaining groups. Give
+  // back any part of the old viewport that another docked group expanded into.
+  for (const { group, before } of peers) {
+    const after = group.element.getBoundingClientRect()
+    const beside = before.bottom > viewport.top && before.top < viewport.bottom
+    const across = before.right > viewport.left && before.left < viewport.right
+    const width = beside && after.width > before.width &&
+      ((before.right <= viewport.left && after.right > viewport.left) ||
+       (before.left >= viewport.right && after.left < viewport.right)) ? before.width : undefined
+    const height = across && after.height > before.height &&
+      ((before.bottom <= viewport.top && after.bottom > viewport.top) ||
+       (before.top >= viewport.bottom && after.top < viewport.bottom)) ? before.height : undefined
+    if (width !== undefined || height !== undefined) group.api.setSize({ width, height })
+  }
+}
+
 export function usePanelDrag(root: { current: HTMLDivElement | null }) {
   const drag = useRef<Drag | null>(null)
   const [preview, setPreview] = useState<Drop>()
@@ -88,13 +114,15 @@ export function usePanelDrag(root: { current: HTMLDivElement | null }) {
       const drop = dropTarget(event, root.current.getBoundingClientRect(), current, container)
       if (!drop) return
       const { side, group, box } = drop
-      if (group && side) panel.moveTo({ group, position: side })
-      else if (side) {
-        panel.group.api.moveTo({ position: side })
-        panel.group.api.setSize(side === 'left' || side === 'right' ? { width: box.width } : { height: box.height })
-      } else {
-        container.addFloatingGroup(panel.group, { x: box.left, y: box.top, width: box.width, height: box.height })
-      }
+      preserveCanvasPosition(root.current, () => {
+        if (group && side) panel.moveTo({ group, position: side })
+        else if (side) {
+          panel.group.api.moveTo({ position: side })
+          panel.group.api.setSize(side === 'left' || side === 'right' ? { width: box.width } : { height: box.height })
+        } else {
+          floatPanel(panel, container, box)
+        }
+      })
     },
     onLostPointerCapture: cancel,
     onPointerCancel: cancel,

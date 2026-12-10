@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DropdownMenu, Tabs } from 'radix-ui'
 import { ChevronDown, Download } from 'lucide-react'
+import { toast } from 'sonner'
 import { useTranslation } from '../../hooks/useSettings'
 import {
   BeginGlyphSynthesis, DeriveRegularFont, DownloadHybridFont, DownloadStudioFont, ExtractFontGlyphs, FontCharacters,
@@ -86,7 +87,12 @@ export function ForgeFamily({ studio, family, preview, stored, report, entry, hi
     locked.current = true
     setPending(true)
     setNotice(undefined)
-    try { if (await action() !== false && active.current) setNotice(label) }
+    try {
+      if (await action() !== false && active.current && label) {
+        setNotice(label)
+        toast.success(t(...label))
+      }
+    }
     catch (reason) { if (active.current) report(reason) }
     finally { locked.current = false; if (active.current) setPending(false) }
   }
@@ -113,7 +119,7 @@ export function ForgeFamily({ studio, family, preview, stored, report, entry, hi
       for (let i = 0; i < requested.length && !job.stopped; i += 14) {
         const batch = requested.slice(i, i + 14)
         const request = domain.GlyphSynthesisRequest.createFrom({ model, family, style, characters: batch })
-        const glyphs = await SynthesizeGlyphBatch(job.id, request, extracted)
+        const glyphs = await SynthesizeGlyphBatch(job.id, request, extracted) ?? []
         if (job.stopped || !active.current) break
         if (glyphs.length) {
           updated = withAIGlyphs(updated, style, glyphs)
@@ -133,8 +139,15 @@ export function ForgeFamily({ studio, family, preview, stored, report, entry, hi
       if (active.current) setProgress(undefined)
       if (job.id) await StopGlyphSynthesis(job.id)
     }
-    if (active.current) setNotice(job.stopped ? [`Stopped. ${generated} glyphs generated.`, `Gestopt. ${generated} tekens gegenereerd.`]
-      : [`${generated} of ${requested.length} requested glyphs generated.`, `${generated} van ${requested.length} aangevraagde tekens gegenereerd.`])
+    if (active.current) {
+      const label: readonly [string, string] = job.stopped
+        ? [`Stopped. ${generated} glyphs generated.`, `Gestopt. ${generated} tekens gegenereerd.`]
+        : [`${generated} of ${requested.length} requested glyphs generated.`, `${generated} van ${requested.length} aangevraagde tekens gegenereerd.`]
+      setNotice(label)
+      if (job.stopped) toast.message(t(...label))
+      else if (generated === requested.length) toast.success(t(...label))
+      else toast.warning(t(...label))
+    }
     return false
   })
   return <section className="forge-content" aria-label={family}>

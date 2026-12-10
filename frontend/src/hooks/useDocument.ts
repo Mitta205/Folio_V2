@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import {
   ChoosePDF, DeleteDraft, ExtractPages, GoToHistory, ListDrafts, MergePDF, OpenDraft, OpenPDF,
   PageAction, RenameDocument, SaveDraft,
@@ -20,14 +21,16 @@ export function useDocument(autosaveMS: number) {
   const [busy, setBusy] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [failedSave, setFailedSave] = useState('')
   const locked = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const draftRequest = useRef(0)
 
-  const report = useCallback((reason: unknown) => setError(errorMessage(reason)), [])
+  const report = useCallback((reason: unknown) => {
+    const message = errorMessage(reason)
+    toast.error(message, { id: `folio-operation-${message}` })
+  }, [])
   const refreshDrafts = useCallback(async () => {
     const request = ++draftRequest.current
     try {
@@ -48,7 +51,6 @@ export function useDocument(autosaveMS: number) {
       window.clearTimeout(timer.current)
       setSwitching(true)
     }
-    setError('')
     try {
       const result = await action()
       if (result) {
@@ -92,7 +94,7 @@ export function useDocument(autosaveMS: number) {
   useEffect(() => {
     const stop = watchFileDrops((paths) => {
       setDragging(false)
-      if (paths.length > 1) setError(t('Drop one PDF at a time.', 'Sleep één PDF tegelijk hierheen.'))
+      if (paths.length > 1) report(t('Drop one PDF at a time.', 'Sleep één PDF tegelijk hierheen.'))
       else if (paths.length === 1) void run(() => OpenPDF(paths[0]), true)
     })
     const enter = (event: DragEvent) => {
@@ -116,7 +118,7 @@ export function useDocument(autosaveMS: number) {
       window.removeEventListener('dragleave', leave)
       window.removeEventListener('drop', drop)
     }
-  }, [run, t])
+  }, [report, run, t])
 
   const open = () => void run(async () => {
     const path = await ChoosePDF()
@@ -137,7 +139,7 @@ export function useDocument(autosaveMS: number) {
   })
 
   return {
-    document, drafts, busy, dragging, error, notice, run, report, open, goTo, extract, refreshDrafts,
+    document, drafts, busy, dragging, notice, run, report, open, goTo, extract, refreshDrafts,
     undo: () => goTo((document?.history.index ?? 0) - 1),
     redo: () => goTo((document?.history.index ?? 0) + 1),
     openDraft: (id: string) => void run(() => OpenDraft(id), true),

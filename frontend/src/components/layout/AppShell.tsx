@@ -8,7 +8,6 @@ import { ToolRail, toolCommands } from './ToolRail'
 import { TopMenuBar, type MenuGroup } from './TopMenuBar'
 import { StatusBar } from './StatusBar'
 import { useTranslation } from '../../hooks/useSettings'
-import { UpdateToast } from './UpdateToast'
 import '../../styles/workspace.css'
 
 type Props = {
@@ -16,6 +15,7 @@ type Props = {
   toolbar: ComponentProps<typeof ToolRail>
   status: ComponentProps<typeof StatusBar>
   menus: MenuGroup[]
+  commands: MenuGroup[]
   panels: PanelContents
   dragging: boolean
   modalOpen: boolean
@@ -23,7 +23,7 @@ type Props = {
   children?: ReactNode
 }
 
-export function AppShell({ header, toolbar, status, menus, panels, dragging, modalOpen, ready, children }: Props) {
+export function AppShell({ header, toolbar, status, menus, commands, panels, dragging, modalOpen, ready, children }: Props) {
   const t = useTranslation()
   const [palette, setPalette] = useState(false)
   const togglePalette = () => setPalette(value => !value)
@@ -46,9 +46,8 @@ export function AppShell({ header, toolbar, status, menus, panels, dragging, mod
           : <p className="empty-stage" role="status">{t('Loading Folio…', 'Folio laden…')}</p>}
       </div>
       <StatusBar {...status} />
-      <CommandPalette open={palette} setOpen={setPalette} groups={menus} tools={toolCommands(toolbar.tools, toolbar.disabled)} />
+      <CommandPalette open={palette} setOpen={setPalette} groups={[...menus, ...commands]} tools={toolCommands(toolbar.tools, toolbar.disabled)} />
       <Toaster position="bottom-right" closeButton />
-      <UpdateToast />
       {children}
       {dragging && <div className="drop-overlay" aria-hidden="true"><div>{t('Drop a PDF to open', 'Sleep een PDF hierheen om te openen')}</div></div>}
     </div>

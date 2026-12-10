@@ -95,6 +95,9 @@
 .folio-center-view { position: absolute; inset: 0; display: grid; min-width: 0; min-height: 0; }
 .folio-center-view[hidden], .folio-shell [hidden]:not(input) { display: none; }
 .folio-viewer { height: 100%; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.folio-viewer[data-text-hover] .folio-text-layer .folio-text-block[data-assistant-review="true"] {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
 .folio-viewer[data-rulers="true"]:has(.folio-rulers) { padding: 17px 0 0 22px; background: var(--color-surface-subtle); }
 .folio-rulers { position: absolute; z-index: 1; inset: 0; pointer-events: none; font: 9px var(--font-mono); color: var(--color-ink-muted); }
 .folio-ruler-unit { position: absolute; inset: 0 auto auto 0; width: 22px; height: 17px; text-align: center; }
@@ -115,6 +118,9 @@
   padding: 0 7px;
 }
 .folio-status-info { color: var(--color-ink-muted); font: 11px var(--font-mono); }
+.folio-status-start { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.folio-update-popover { display: grid; gap: 6px; width: min(250px, 85vw); padding: 10px; }
+.folio-update-popover progress { width: 100%; accent-color: var(--color-accent); }
 .folio-page-nav, .folio-zoom-nav { display: flex; align-items: center; gap: 2px; }
 .folio-zoom-nav { justify-self: end; }
 .folio-statusbar button { height: 27px; }

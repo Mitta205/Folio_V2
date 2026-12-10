@@ -1,6 +1,7 @@
 import { useTranslation } from '../../hooks/useSettings'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { SetOpenRouterModel } from '../../services/bridge'
 import { domain } from '../../services/bridge'
 import { accents, densities, themes } from '../../hooks/useSettings'
@@ -43,7 +44,11 @@ function OpenRouterSettings() {
   const chooseModel = async (model: string) => {
     setSaving(true); setError('')
     try { await SetOpenRouterModel(model); await router.refresh() }
-    catch (reason) { setError(errorMessage(reason)) }
+    catch (reason) {
+      const message = errorMessage(reason)
+      setError(message)
+      toast.error(t('Could not save the default AI model.', 'Het standaard AI-model kon niet worden opgeslagen.'), { description: message })
+    }
     finally { setSaving(false) }
   }
   return <Card title={t("OpenRouter API Connection", "OpenRouter API-verbinding")}>

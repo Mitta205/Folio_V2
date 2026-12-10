@@ -30,20 +30,18 @@ type Props = {
   busy: boolean
   reviewer?: string
   run: RunDocument
-  highlight: (key: string) => void
   focus: (key: string) => void
   scopeRequest?: { scope: 'block' | 'page' }
 }
 
 export function AssistantPanel({ document, page, pages, selected, complete, pageReady, busy, run,
-  highlight, focus, reviewer, scopeRequest }: Props) {
+  focus, reviewer, scopeRequest }: Props) {
   const t = useTranslation()
   const router = useOpenRouter()
   const thread = useAssistantTurns(document.id)
   const [scope, setScope] = useState<'block' | 'page' | 'full'>(selected ? 'block' : 'page')
   const [model, setModel] = useState('')
   const [prompt, setPrompt] = useState('')
-  const [mode, setMode] = useState<AssistantMode>('ask')
   const composer = useRef<HTMLTextAreaElement>(null)
   const conversation = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
@@ -68,28 +66,25 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
     const element = conversation.current
     if (element) element.scrollTop = element.scrollHeight
   }, [thread.turns.length, isPending])
-  useEffect(() => () => highlight(''), [highlight])
-
   const ask = async (action: AssistantMode, instruction: string) => {
     const trimmed = instruction.trim()
     if (!trimmed || !ready || isPending || inFlight.current || !router.status?.source) return
     inFlight.current = true
     const id = crypto.randomUUID()
-    thread.begin({ id, instruction: trimmed, mode: action, context, pageId, pending: true })
-    setMode(action)
+    thread.begin({ id, instruction: trimmed, context, pageId, pending: true })
     setPrompt('')
-    highlight('')
     try {
       const request = domain.AssistantRequest.createFrom({ model: model || router.status.defaultModel, mode: action, prompt: trimmed })
       const blocks = scoped.map(item => domain.AssistantBlock.createFrom({ blockId: textKey(item.block), page: item.page, text: item.block.text }))
       thread.update(id, { result: await AskAssistant(request, blocks), pending: false })
     } catch (reason) {
-      thread.update(id, { error: errorMessage(reason), pending: false })
+      const error = errorMessage(reason)
+      thread.update(id, { error, pending: false })
+      toast.error(t('Assistant request failed.', 'Het verzoek aan de assistent is mislukt.'), { description: error })
       void router.refresh()
     } finally { inFlight.current = false }
   }
   const dismiss = (turn: AssistantTurn, edits: domain.EditProposal[]) => {
-    highlight('')
     if (!turn.result) return
     const ids = new Set(edits.map(edit => edit.blockId))
     thread.update(turn.id, { result: domain.AssistantResult.createFrom({
@@ -149,9 +144,9 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
           </div>}
           {!!edits.length && <div className="folio-turn-review">
             <Button size="compact" disabled={busy || edits.some(stale)} onClick={() => apply(turn, edits)}>
-              {t('Apply all', 'Alles toepassen')} ({edits.length})
+              {t('Accept all', 'Alles accepteren')} ({edits.length})
             </Button>
-            {edits.map(edit => <div className="folio-assistant-diff" key={edit.blockId} onPointerEnter={() => highlight(edit.blockId)} onPointerLeave={() => highlight('')}>
+            {edits.map(edit => <div className="folio-assistant-diff" key={edit.blockId}>
               {visible.has(edit.blockId) && <Button variant="ghost" size="compact" onClick={() => focus(edit.blockId)}>
                 {t('Page', 'Pagina')} {visible.get(edit.blockId)?.page}
               </Button>}
@@ -160,8 +155,8 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
               {edit.reason && <small>{edit.reason}</small>}
               {stale(edit) && <p className="folio-assistant-status">{t('Text changed. Request a new proposal.', 'Tekst gewijzigd. Vraag een nieuw voorstel.')}</p>}
               <div className="folio-turn-actions">
-                <Button size="compact" disabled={busy || stale(edit)} onClick={() => apply(turn, [edit])}>{t('Apply', 'Toepassen')}</Button>
-                <Button size="compact" variant="ghost" onClick={() => dismiss(turn, [edit])}>{t('Dismiss', 'Afwijzen')}</Button>
+                <Button size="compact" disabled={busy || stale(edit)} onClick={() => apply(turn, [edit])}>{t('Accept', 'Accepteren')}</Button>
+                <Button size="compact" variant="ghost" disabled={busy} onClick={() => dismiss(turn, [edit])}>{t('Decline', 'Afwijzen')}</Button>
               </div>
             </div>)}
           </div>}
@@ -170,7 +165,7 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
       })}
     </div>
     {!router.status?.source ? <div className="folio-assistant-composer"><OpenRouterConnection router={router} showStatus /></div>
-      : <form className="folio-assistant-composer" onSubmit={event => { event.preventDefault(); void ask(mode, prompt) }}>
+      : <form className="folio-assistant-composer" onSubmit={event => { event.preventDefault(); void ask('auto', prompt) }}>
         <div className="folio-assistant-context">
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild><Button size="compact" aria-label={t('Document scope', 'Documentbereik')}>
@@ -194,11 +189,11 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
           : t('Text from this scope is sent to OpenRouter.', 'Tekst uit dit bereik gaat naar OpenRouter.')}</p>
         <textarea ref={composer} value={prompt} onChange={event => setPrompt(event.target.value)} maxLength={4000} rows={3}
           aria-label={t('Assistant prompt', 'Opdracht voor de assistent')}
-          placeholder={mode === 'ask' ? t('Ask a question about this PDF…', 'Stel een vraag over deze PDF…') : t('Describe the edits you want…', 'Beschrijf de gewenste bewerking…')}
+          placeholder={t('Ask about this PDF or request an edit…', 'Stel een vraag over deze PDF of vraag om een bewerking…')}
           onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault()
-              void ask(mode, prompt)
+              void ask('auto', prompt)
             }
           }} />
         <div className="folio-composer-actions">
@@ -209,10 +204,6 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
                 onSelect={() => void ask(action, instruction)}>{t(en, nl)}</DropdownMenu.Item>)}
             </DropdownMenu.Content></DropdownMenu.Portal>
           </DropdownMenu.Root>
-          <select aria-label={t('Response type', 'Antwoordtype')} value={mode} onChange={event => setMode(event.target.value === 'ask' ? 'ask' : 'edit')}>
-            <option value="ask">{t('Ask', 'Vraag stellen')}</option>
-            <option value="edit">{t('Propose edits', 'Bewerking voorstellen')}</option>
-          </select>
           <span className="flex-1" />
           <IconButton type="submit" variant="primary" label={t('Send', 'Verzenden')} disabled={!ready || isPending || !prompt.trim()}><ArrowUp /></IconButton>
         </div>

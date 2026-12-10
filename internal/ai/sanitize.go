@@ -55,8 +55,8 @@ func takeCharacters(value string, limit int) (prefix, rest string) {
 }
 
 func cleanAssistant(request domain.AssistantRequest, blocks []domain.AssistantBlock) ([]domain.AssistantBlock, error) {
-	if request.Mode != "edit" && request.Mode != "ask" {
-		return nil, errors.New("choose Propose Edits or Summarize / Ask")
+	if request.Mode != "auto" && request.Mode != "edit" && request.Mode != "ask" {
+		return nil, errors.New("invalid Assistant response mode")
 	}
 	if strings.TrimSpace(request.Prompt) == "" || utf8.RuneCountInString(request.Prompt) > maxPrompt {
 		return nil, errors.New("enter an Assistant prompt of 1–4000 characters")

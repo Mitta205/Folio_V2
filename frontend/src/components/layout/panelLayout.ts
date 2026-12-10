@@ -1,4 +1,6 @@
 import type { DockviewApi, IDockviewPanel, SerializedDockview } from 'dockview-react'
+import { toast } from 'sonner'
+import { errorMessage } from '../../services/bridge'
 import { panelIds, type PanelId } from '../../store/workspace'
 
 export const documentPanel = 'document'
@@ -83,17 +85,21 @@ export function restoreLayout(api: DockviewApi, t: Translate) {
         }
       }
     }
-  } catch {
-    // An unreadable layout can be replaced by the standard layout.
+  } catch (reason) {
+    toast.error(t('Could not restore the panel layout.', 'De paneelindeling kon niet worden hersteld.'), {
+      description: errorMessage(reason), id: 'panel-layout-restore',
+    })
   }
   resetLayout(api, t)
 }
 
-export function saveLayout(api: DockviewApi) {
+export function saveLayout(api: DockviewApi, t: Translate) {
   if (!api.getPanel(documentPanel)) return
   try {
     localStorage.setItem(layoutKey, JSON.stringify(api.toJSON()))
-  } catch {
-    // Docking still works when local storage is unavailable.
+  } catch (reason) {
+    toast.error(t('Could not save the panel layout.', 'De paneelindeling kon niet worden opgeslagen.'), {
+      description: errorMessage(reason), id: 'panel-layout-save',
+    })
   }
 }

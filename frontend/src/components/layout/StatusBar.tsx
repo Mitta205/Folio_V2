@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Maximize, Minus, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Focus, Maximize, Minus, Plus } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { maxZoom, minZoom } from '../../hooks/useViewportZoom'
 import { useTranslation } from '../../hooks/useSettings'
 import { Button, IconButton } from '../ui/button'
 import { StudioSlider } from '../ui/slider'
+import { UpdateIndicator } from './UpdateIndicator'
 
 type Props = {
   page: number
@@ -16,15 +17,19 @@ type Props = {
   step: (direction: number) => void
   changeZoom: (zoom: number) => void
   fit: () => void
+  center: () => void
 }
 
-export function StatusBar({ page, count, zoom, busy, dimensions, jump, step, changeZoom, fit }: Props) {
+export function StatusBar({ page, count, zoom, busy, dimensions, jump, step, changeZoom, fit, center }: Props) {
   const t = useTranslation()
   const [jumpOpen, setJumpOpen] = useState(false)
   const [number, setNumber] = useState('')
   const valid = Number.isInteger(Number(number)) && Number(number) >= 1 && Number(number) <= count
   return <footer className="folio-statusbar">
-    <span className="folio-status-info" role="status">{busy ? t('Working…', 'Bezig…') : dimensions}</span>
+    <div className="folio-status-start">
+      <UpdateIndicator />
+      <span className="folio-status-info" role="status">{busy ? t('Working…', 'Bezig…') : dimensions}</span>
+    </div>
     <div className="folio-page-nav">
       <IconButton label={t('Previous page', 'Vorige pagina')} disabled={busy || page <= 1} onClick={() => jump(page - 2)}><ChevronLeft /></IconButton>
       <Popover.Root open={jumpOpen} onOpenChange={open => { setJumpOpen(open); if (open) setNumber(String(page)) }}>
@@ -66,6 +71,7 @@ export function StatusBar({ page, count, zoom, busy, dimensions, jump, step, cha
       </Popover.Root>
       <IconButton label={t('Zoom in', 'Inzoomen')} disabled={!count || zoom >= maxZoom} onClick={() => step(1)}><Plus /></IconButton>
       <IconButton label={t('Fit page width', 'Aan paginabreedte aanpassen')} disabled={!count} onClick={fit}><Maximize /></IconButton>
+      <IconButton label={t('Center current page', 'Huidige pagina centreren')} disabled={!count} onClick={center}><Focus /></IconButton>
     </div>
   </footer>
 }

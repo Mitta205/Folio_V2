@@ -836,3 +836,28 @@ export namespace storage {
 
 }
 
+export namespace updater {
+	
+	export class Status {
+	    version: string;
+	    availableVersion: string;
+	    phase: string;
+	    percent: number;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Status(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.availableVersion = source["availableVersion"];
+	        this.phase = source["phase"];
+	        this.percent = source["percent"];
+	        this.error = source["error"];
+	    }
+	}
+
+}
+

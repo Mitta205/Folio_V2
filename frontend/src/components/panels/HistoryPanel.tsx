@@ -40,6 +40,7 @@ export function HistoryPanel({ history, busy, undo, redo, goTo }: Props) {
   const t = useTranslation()
   const [now, setNow] = useState(Date.now)
   const { entries, index } = history
+  const undoShortcut = navigator.userAgent.includes('Macintosh') ? '\u2318Z' : 'Ctrl+Z'
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 5000)
@@ -75,7 +76,7 @@ export function HistoryPanel({ history, busy, undo, redo, goTo }: Props) {
           </button>
         </li>)}
       </ol>
-      <footer><span>{t("Ctrl/⌘ Z · Undo", "Ctrl/⌘ Z · Ongedaan maken")}</span><button className="control" disabled={busy || index === 0} onClick={() => goTo(0)}>{t("Origin", "Begin")}</button></footer>
+      <footer><span>{undoShortcut} · {t("Undo", "Ongedaan maken")}</span><button className="control" disabled={busy || index === 0} onClick={() => goTo(0)}>{t("Origin", "Begin")}</button></footer>
     </aside>
   )
 }

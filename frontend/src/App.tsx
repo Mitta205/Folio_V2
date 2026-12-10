@@ -83,9 +83,6 @@ function Studio({ preferences, setPreferences }: {
     return () => cancelAnimationFrame(frame)
   }, [jump, view, zoom.viewport])
   useEffect(() => {
-    if (workspace.error) toast.error(workspace.error, { id: 'document-error' })
-  }, [workspace.error])
-  useEffect(() => {
     if (workspace.notice || overlay.notice) toast.success(overlay.notice || workspace.notice, { id: 'document-notice' })
   }, [workspace.notice, overlay.notice])
 
@@ -116,6 +113,10 @@ function Studio({ preferences, setPreferences }: {
     setView('document')
     requestAnimationFrame(() => zoom.fitWidth(preview?.pages[page - 1]?.widthPt ?? 0))
   }
+  const centerPage = () => {
+    setView('document')
+    requestAnimationFrame(() => zoom.centerPage(page - 1))
+  }
   const forge = () => { setForgeOpened(true); setView('forge') }
   const openAssistant = () => {
     const dock = useWorkspace.getState().api
@@ -136,7 +137,7 @@ function Studio({ preferences, setPreferences }: {
     overlay.select(item.id)
     showPage(index ?? page - 1)
   }
-  const { menus, visibility } = useStudioMenus({
+  const { menus, commands, visibility } = useStudioMenus({
     workspace, zoom, preferences, settings: () => setSettingsOpen(true), change: prefs.change,
     samples: prefs.examples, openSample: prefs.openSample, organize: () => setView('organize'), forge,
     find: showFind, exportPDF: overlay.exportPDF, fit, ask: () => ask(text.selection), openAssistant,
@@ -197,22 +198,22 @@ function Studio({ preferences, setPreferences }: {
   </>
   const panels = studioPanels({
     center, workspace, overlay, fonts, text, page, pageControls, openOverlay, focusText,
-    samples: prefs.examples, openSample: prefs.openSample,
     openFont: (family, installed = false) => { fonts.select({ family, installed }); forge() },
     substitute: text.complete && !busy ? (entry, family) => text.apply('style', fontSubstitution(text.pages, entry, family)) : undefined,
     assistant: document && <AssistantPanel key={document.id} document={document} page={page} pages={text.pages}
       selected={text.selected} pageReady={!!text.original?.[page - 1]} complete={text.complete} run={run} busy={busy}
-      reviewer={preferences?.reviewerName} highlight={text.setAssistantMark} focus={focusText} scopeRequest={scopeRequest} />,
+      reviewer={preferences?.reviewerName} focus={focusText} scopeRequest={scopeRequest} />,
   })
   const toolSettings = view === 'document' && document && <ToolSettings {...{ mode, tool, text, overlay, busy }}
     activated={toolActivated} installedFonts={fonts.installed} recommendedFonts={fonts.recommended} />
-  return <AppShell menus={menus} panels={panels} ready={!!preferences} dragging={workspace.dragging}
+  return <AppShell menus={menus} commands={commands} panels={panels} ready={!!preferences} dragging={workspace.dragging}
     modalOpen={settingsOpen || overlay.modal} toolbar={{ tools, disabled: toolbar.disabled }}
     header={{ title: preview?.title, busy, status: workspace.saveStatus, open: workspace.open, save: workspace.save,
-      rename: workspace.rename, exportPDF: overlay.exportPDF, assistant: openAssistant, forge, toolSettings }}
+      rename: workspace.rename, exportPDF: overlay.exportPDF, assistant: openAssistant, forge, toolSettings,
+      settings: () => setSettingsOpen(true), settingsReady: !!preferences }}
     status={{ page, count: preview?.pages.length ?? 0, zoom: zoom.zoom, busy, jump: showPage,
       dimensions: current && preferences?.dimensions ? Math.round(current.widthPt) + ' × ' + Math.round(current.heightPt) + ' pt' : undefined,
-      step: zoom.step, changeZoom: zoom.changeZoom, fit }}>
+      step: zoom.step, changeZoom: zoom.changeZoom, fit, center: centerPage }}>
     <PageCardStyles />
     <TextLayerStyles />
     <OverlayLayerStyles />

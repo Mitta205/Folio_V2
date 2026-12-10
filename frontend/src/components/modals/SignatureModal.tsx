@@ -5,6 +5,7 @@ import { DeleteSignature, SaveSignature } from '../../services/bridge'
 import type { domain } from '../../services/bridge'
 import { errorMessage } from '../../services/bridge'
 import { Tabs } from 'radix-ui'
+import { toast } from 'sonner'
 import { StudioDialog } from '../ui/dialog'
 import { Button } from '../ui/button'
 
@@ -107,12 +108,17 @@ export function SignatureModal({ close, place, saved, removed }: {
   const [upload, setUpload] = useState<Awaited<ReturnType<typeof readPlacementImage>>>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const report = (reason: unknown) => {
+    const message = errorMessage(reason)
+    setError(message)
+    toast.error(message, { id: 'signature-error' })
+  }
 
   const draw = (event: PointerEvent<HTMLCanvasElement>, start: boolean) => {
     if (!event.isPrimary || (start && event.button !== 0) || (!start && !drawing.current)) return
     const canvas = event.currentTarget, r = canvas.getBoundingClientRect()
     const context = canvas.getContext('2d')
-    if (!context) return
+    if (!context) { report(t('Could not open the drawing pad.', 'Het tekenvlak kon niet worden geopend.')); return }
     const x = (event.clientX - r.left) * canvas.width / r.width
     const y = (event.clientY - r.top) * canvas.height / r.height
     if (start) {
@@ -141,7 +147,7 @@ export function SignatureModal({ close, place, saved, removed }: {
         : tab === 'Draw' && pad.current ? cropSignature(pad.current)
         : upload ? uploadPNG(upload.image) : ''
       place(await SaveSignature(png))
-    } catch (reason) { setError(errorMessage(reason)) }
+    } catch (reason) { report(reason) }
     finally { setBusy(false) }
   }
   const remove = async (id: string) => {
@@ -149,7 +155,7 @@ export function SignatureModal({ close, place, saved, removed }: {
     try {
       await DeleteSignature(id)
       removed(id)
-    } catch (reason) { setError(errorMessage(reason)) }
+    } catch (reason) { report(reason) }
     finally { setBusy(false) }
   }
   const load = async (file: File) => {
@@ -158,7 +164,7 @@ export function SignatureModal({ close, place, saved, removed }: {
     try {
       const image = await readPlacementImage(file)
       if (fileRequest.current === request) setUpload(image)
-    } catch (reason) { if (fileRequest.current === request) setError(errorMessage(reason)) }
+    } catch (reason) { if (fileRequest.current === request) report(reason) }
   }
 
   return <StudioDialog open busy={busy} onOpenChange={open => { if (!open) close() }}

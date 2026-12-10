@@ -53,10 +53,8 @@ export function useStudioMenus({ workspace, zoom, preferences, settings, change,
       action('open', t('Open PDF…', 'PDF openen…'), workspace.open, busy, 'Ctrl+O'),
       action('save', t('Save draft', 'Concept opslaan'), workspace.save, unavailable, 'Ctrl+S'),
       action('export', t('Export PDF…', 'PDF exporteren…'), exportPDF, unavailable),
-      action('drafts', t('Drafts and examples', 'Concepten en voorbeelden'), () => visibility('files', true)),
+      action('drafts', t('Drafts', 'Concepten'), () => visibility('files', true)),
       action('merge', t('Merge PDF…', 'PDF samenvoegen…'), workspace.merge, unavailable),
-      ...samples.map(sample => action('sample.' + sample.id, sample.title, () => openSample(sample.id), busy)),
-      action('settings', t('Settings…', 'Instellingen…'), settings, !preferences),
     ] },
     { label: t('Edit', 'Bewerken'), actions: [
       action('undo', t('Undo', 'Ongedaan maken'), workspace.undo, unavailable || !history?.index, 'Ctrl+Z'),
@@ -98,5 +96,10 @@ export function useStudioMenus({ workspace, zoom, preferences, settings, change,
       }),
     ] },
   ]
-  return { menus, visibility }
+  const commands = [
+    { label: t('Settings', 'Instellingen'), actions: [action('settings', t('Open Settings', 'Instellingen openen'), settings, !preferences)] },
+    { label: t('Example PDFs', 'Voorbeeld-pdf’s'), actions: samples.map(sample =>
+      action('sample.' + sample.id, sample.title, () => openSample(sample.id), busy)) },
+  ]
+  return { menus, commands, visibility }
 }

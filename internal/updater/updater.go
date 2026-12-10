@@ -18,6 +18,15 @@ type Service struct {
 	client *http.Client
 	mu     sync.Mutex
 	ready  installer
+	status Status
+}
+
+type Status struct {
+	Version          string `json:"version"`
+	AvailableVersion string `json:"availableVersion"`
+	Phase            string `json:"phase"`
+	Percent          int    `json:"percent"`
+	Error            string `json:"error"`
 }
 
 type installer struct {
@@ -31,25 +40,68 @@ func NewService() *Service {
 	return &Service{client: &http.Client{Timeout: 5 * time.Minute, CheckRedirect: checkRedirect}}
 }
 
-func (s *Service) Check(ctx context.Context, current string) (string, error) {
+func (s *Service) Check(ctx context.Context, current string, onChange func()) (_ string, err error) {
 	if current == "dev" {
 		return "", nil
 	}
+	status := Status{Version: current, Phase: "checking"}
+	s.publish(status, onChange)
+	defer func() {
+		if err != nil {
+			status.Phase = "error"
+			status.Error = err.Error()
+			s.publish(status, onChange)
+		}
+	}()
 	version, asset, err := s.newerRelease(ctx, current)
-	if err != nil || version == "" {
-		return "", err
-	}
-	update, err := s.download(ctx, version, asset)
 	if err != nil {
 		return "", err
 	}
+	if version == "" {
+		status.Phase = "current"
+		s.publish(status, onChange)
+		return "", nil
+	}
+	status.Phase, status.AvailableVersion = "downloading", version
+	s.publish(status, onChange)
+	update, err := s.download(ctx, version, asset, func(percent int) {
+		status.Percent = percent
+		s.publish(status, onChange)
+	})
+	if err != nil {
+		return "", err
+	}
+	if err := s.stage(ctx, update); err != nil {
+		return "", err
+	}
+	status.Phase, status.Percent = "ready", 100
+	s.publish(status, onChange)
+	return version, nil
+}
+
+func (s *Service) stage(ctx context.Context, update installer) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return "", errors.Join(err, removeInstaller(update.path))
+		return errors.Join(err, removeInstaller(update.path))
 	}
 	s.ready = update
-	return version, nil
+	return nil
+}
+
+func (s *Service) publish(status Status, onChange func()) {
+	s.mu.Lock()
+	s.status = status
+	s.mu.Unlock()
+	if onChange != nil {
+		onChange()
+	}
+}
+
+func (s *Service) Status() Status {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.status
 }
 
 func (s *Service) ReadyVersion() string {
@@ -84,7 +136,7 @@ func (s *Service) Discard() error {
 	return nil
 }
 
-func (s *Service) download(ctx context.Context, version string, asset releaseAsset) (_ installer, err error) {
+func (s *Service) download(ctx context.Context, version string, asset releaseAsset, onProgress func(int)) (_ installer, err error) {
 	response, err := s.get(ctx, asset.downloadURL(version), "application/octet-stream")
 	if err != nil {
 		return installer{}, err
@@ -99,7 +151,8 @@ func (s *Service) download(ctx context.Context, version string, asset releaseAss
 			err = errors.Join(err, removeInstaller(file.Name()))
 		}
 	}()
-	digest, copyErr := copyInstaller(file, response.Body, asset.Size)
+	progress := &downloadProgress{total: asset.Size, onProgress: onProgress}
+	digest, copyErr := copyInstaller(io.MultiWriter(file, progress), response.Body, asset.Size)
 	if err := errors.Join(copyErr, file.Close()); err != nil {
 		return installer{}, fmt.Errorf("write temporary installer: %w", err)
 	}
@@ -107,6 +160,23 @@ func (s *Service) download(ctx context.Context, version string, asset releaseAss
 		return installer{}, errors.New("installer checksum does not match the GitHub release")
 	}
 	return installer{version: version, path: file.Name(), size: asset.Size, digest: digest}, nil
+}
+
+type downloadProgress struct {
+	total      int64
+	written    int64
+	percent    int
+	onProgress func(int)
+}
+
+func (p *downloadProgress) Write(data []byte) (int, error) {
+	p.written += int64(len(data))
+	percent := int(100 * (float64(p.written) / float64(p.total)))
+	if percent > p.percent {
+		p.percent = percent
+		p.onProgress(percent)
+	}
+	return len(data), nil
 }
 
 func copyInstaller(destination io.Writer, source io.Reader, size int64) (string, error) {

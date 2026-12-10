@@ -165,6 +165,8 @@ button:disabled, select:disabled { cursor: default; opacity: .46; }
 }
 
 .document-stage:focus-visible { outline-offset: -2px; }
+.document-stage[data-pan-tool="true"] { cursor: grab; touch-action: none; }
+.document-stage[data-panning="true"], .document-stage[data-panning="true"] * { cursor: grabbing !important; }
 .document-stage::-webkit-scrollbar { width: 8px; height: 8px; }
 .document-stage::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
 .document-stage::-webkit-scrollbar-corner { background: var(--color-canvas); }
@@ -172,7 +174,10 @@ button:disabled, select:disabled { cursor: default; opacity: .46; }
 .page-stack {
   width: max-content;
   min-width: 100%;
-  padding: var(--stage-gutter);
+  padding: calc(var(--stage-gutter) + var(--folio-dock-inset-top, 0px))
+    calc(var(--stage-gutter) + var(--folio-dock-inset-right, 0px))
+    calc(var(--stage-gutter) + var(--folio-dock-inset-bottom, 0px))
+    calc(var(--stage-gutter) + var(--folio-dock-inset-left, 0px));
   display: grid;
   justify-items: center;
   gap: var(--page-gap);

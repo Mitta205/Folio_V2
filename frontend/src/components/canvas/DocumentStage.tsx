@@ -1,12 +1,16 @@
 import { useTranslation } from '../../hooks/useSettings'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { domain } from '../../services/bridge'
 import { useDeviceScale } from '../../hooks/useViewportZoom'
+import { useCanvasPan } from '../../hooks/useCanvasPan'
+import { resetCanvasInsets } from '../../hooks/canvasDockPosition'
+import { PagePreviewCache } from '../../hooks/pagePreviewCache'
 import { PageSheet } from './PageSheet'
 
 type Props = {
   doc: domain.StudioDocument | null
+  documentId?: string
   viewport: RefObject<HTMLElement | null>
   attachViewport?: (element: HTMLElement | null) => void
   zoom: number
@@ -27,19 +31,25 @@ function visiblePage(pages: HTMLCollection, center: number) {
   return first + 1
 }
 
-export function DocumentStage({ doc, viewport, attachViewport, zoom, busy, onPageChange, pan, renderText }: Props) {
+export function DocumentStage({ doc, documentId, viewport, attachViewport, zoom, busy, onPageChange, pan, renderText }: Props) {
   const t = useTranslation()
   const pages = useRef<HTMLDivElement>(null)
   const dpr = useDeviceScale()
-  const documentId = doc?.id
-  const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  const previewId = doc?.id
+  const cache = useMemo(() => new PagePreviewCache(), [previewId, zoom, dpr])
+  const panHandlers = useCanvasPan(!!doc, pan)
+
+  useLayoutEffect(() => {
+    const stage = viewport.current
+    if (!stage) return
+    resetCanvasInsets(stage)
+    stage.scrollTo(0, 0)
+  }, [documentId, viewport])
 
   useLayoutEffect(() => {
     const stage = viewport.current
     const list = pages.current
     if (!stage || !list || !documentId) return
-    stage.scrollTop = 0
-    stage.scrollLeft = 0
     const update = () => {
       if (!stage.clientWidth || !stage.clientHeight || !list.children.length) return
       const center = stage.getBoundingClientRect().top + stage.clientHeight / 2
@@ -59,24 +69,12 @@ export function DocumentStage({ doc, viewport, attachViewport, zoom, busy, onPag
 
   return (
     <main className="document-stage" ref={attachViewport ?? viewport} tabIndex={0} aria-label={t("PDF viewer", "PDF-weergave")} aria-busy={busy}
-      style={pan ? { cursor: 'grab', touchAction: 'none' } : undefined}
-      onPointerDown={event => {
-        if (!pan || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return
-        const stage = event.currentTarget
-        panStart.current = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop }
-        stage.setPointerCapture(event.pointerId)
-      }}
-      onPointerMove={event => {
-        const start = panStart.current
-        if (!start) return
-        event.currentTarget.scrollTo(start.left + start.x - event.clientX, start.top + start.y - event.clientY)
-      }}
-      onLostPointerCapture={() => { panStart.current = null }}>
+      {...panHandlers}>
       {doc ? (
         <div className="page-stack" ref={pages}>
           {doc.pages.map((page) => (
             <PageSheet key={`${doc.id}:${page.index}`} documentId={doc.id} page={page}
-              viewport={viewport} zoom={zoom} dpr={dpr}>{renderText(page.index)}</PageSheet>
+              viewport={viewport} zoom={zoom} dpr={dpr} cache={cache}>{renderText(page.index)}</PageSheet>
           ))}
         </div>
       ) : (
