@@ -3,8 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { domain } from '../../services/bridge'
 import { useDeviceScale } from '../../hooks/useViewportZoom'
-import { useCanvasPan } from '../../hooks/useCanvasPan'
-import { resetCanvasInsets } from '../../hooks/canvasDockPosition'
+import { resetCanvasInsets } from '../../hooks/canvasPosition'
 import { PagePreviewCache } from '../../hooks/pagePreviewCache'
 import { PageSheet } from './PageSheet'
 
@@ -16,7 +15,6 @@ type Props = {
   zoom: number
   busy: boolean
   onPageChange: (page: number) => void
-  pan: boolean
   renderText: (index: number) => ReactNode
 }
 
@@ -31,13 +29,12 @@ function visiblePage(pages: HTMLCollection, center: number) {
   return first + 1
 }
 
-export function DocumentStage({ doc, documentId, viewport, attachViewport, zoom, busy, onPageChange, pan, renderText }: Props) {
+export function DocumentStage({ doc, documentId, viewport, attachViewport, zoom, busy, onPageChange, renderText }: Props) {
   const t = useTranslation()
   const pages = useRef<HTMLDivElement>(null)
   const dpr = useDeviceScale()
   const previewId = doc?.id
   const cache = useMemo(() => new PagePreviewCache(), [previewId, zoom, dpr])
-  const panHandlers = useCanvasPan(!!doc, pan)
 
   useLayoutEffect(() => {
     const stage = viewport.current
@@ -68,8 +65,7 @@ export function DocumentStage({ doc, documentId, viewport, attachViewport, zoom,
   }, [documentId, viewport, onPageChange])
 
   return (
-    <main className="document-stage" ref={attachViewport ?? viewport} tabIndex={0} aria-label={t("PDF viewer", "PDF-weergave")} aria-busy={busy}
-      {...panHandlers}>
+    <main className="document-stage" ref={attachViewport ?? viewport} tabIndex={0} aria-label={t("PDF viewer", "PDF-weergave")} aria-busy={busy}>
       {doc ? (
         <div className="page-stack" ref={pages}>
           {doc.pages.map((page) => (

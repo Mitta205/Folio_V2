@@ -7,7 +7,6 @@ import { ToolSettings } from './components/layout/ToolSettings'
 import { panelTitle, showPanel } from './components/layout/panelLayout'
 import { StudioCanvas } from './components/canvas/StudioCanvas'
 import { OverlayLayerStyles } from './components/canvas/OverlayLayer'
-import { TextLayerStyles } from './components/canvas/TextBlockLayer'
 import type { EditTool } from './components/canvas/TextBlockLayer'
 import { AssistantPanel } from './components/panels/AssistantPanel'
 import type { OverlayTool } from './components/inspector/OverlayFormatPanel'
@@ -152,6 +151,7 @@ function Studio({ preferences, setPreferences }: {
       else if (mode !== 'edit' && overlay.selected) overlay.select('')
       else if (text.picker) text.cancelPick()
       else if (text.find) text.setFind(0)
+      else if (mode === 'edit' && text.newText.block) text.newText.finish()
       else if (mode === 'edit' && text.selection) text.select('')
       else return false
       return true
@@ -183,7 +183,8 @@ function Studio({ preferences, setPreferences }: {
   const current = preview?.pages[page - 1]
   const center = <>
     <div className="folio-center-view" hidden={view !== 'document'}>
-      <StudioCanvas {...{ workspace, zoom, overlay, text, preferences, mode, tool, page, rulers, ask, showFind }} onPage={setPage} />
+      <StudioCanvas {...{ workspace, zoom, overlay, text, preferences, mode, tool, page, rulers, ask, showFind }}
+        onPage={setPage} onTextPlaced={() => chooseEdit('edit')} />
     </div>
     {view === 'organize' && pageControls && <div className="folio-center-view">
       <OrganizePagesView key={document?.id} {...pageControls} merge={workspace.merge} extract={workspace.extract}
@@ -215,7 +216,6 @@ function Studio({ preferences, setPreferences }: {
       dimensions: current && preferences?.dimensions ? Math.round(current.widthPt) + ' × ' + Math.round(current.heightPt) + ' pt' : undefined,
       step: zoom.step, changeZoom: zoom.changeZoom, fit, center: centerPage }}>
     <PageCardStyles />
-    <TextLayerStyles />
     <OverlayLayerStyles />
     {overlay.imagePicker}
     {overlay.modal && <SignatureModal close={overlay.closeModal} place={overlay.placeSignature}

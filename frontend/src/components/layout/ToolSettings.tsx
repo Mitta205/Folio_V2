@@ -21,14 +21,14 @@ export function ToolSettings({ mode, tool, activated, text, overlay, busy, insta
   const t = useTranslation()
   if (mode === 'edit') {
     if (tool === 'pan') return null
-    if (!text.selected) {
+    if (!text.formatBlock) {
       if (!activated) return null
       return <p className="folio-format-summary">{tool === 'add'
         ? t('Click or drag on the page to add text.', 'Klik of sleep op de pagina om tekst toe te voegen.')
         : t('Select a text block to format it.', 'Selecteer een tekstblok om de opmaak te wijzigen.')}</p>
     }
-    return <fieldset className="folio-format" aria-label={t('Text format', 'Tekstopmaak')} disabled={busy}>
-      <TextFormatPanel key={text.selection} block={text.selected} originalFonts={text.fonts}
+    return <fieldset className="folio-format" data-text-format aria-label={t('Text format', 'Tekstopmaak')} disabled={busy}>
+      <TextFormatPanel key={text.selection} block={text.formatBlock} originalFonts={text.fonts}
         installedFonts={installedFonts} recommendedFonts={recommendedFonts} recent={text.recent} busy={busy} onChange={text.style}
         onPreview={text.previewStyle} onColor={text.color} onPick={text.pickColor} />
     </fieldset>

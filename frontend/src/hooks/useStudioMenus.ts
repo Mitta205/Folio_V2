@@ -1,6 +1,6 @@
 import { useTranslation } from './useSettings'
 import { panelIds, useWorkspace, type PanelId } from '../store/workspace'
-import { panelTitle, resetLayout, showPanel } from '../components/layout/panelLayout'
+import { closePanel, panelTitle, resetLayout, showPanel } from '../components/layout/panelLayout'
 import type { MenuAction } from '../components/ui/menu'
 import type { useDocument } from './useDocument'
 import type { useViewportZoom } from './useViewportZoom'
@@ -33,6 +33,7 @@ export function useStudioMenus({ workspace, zoom, preferences, settings, change,
   const panels = useWorkspace(state => state.panels)
   const rulers = useWorkspace(state => state.rulers)
   const { busy, document } = workspace
+  const hasGuides = useWorkspace(state => !!(document && state.guides[document.id]?.length))
   const unavailable = !document || busy
   const history = document?.history
   const activePage = document?.pageIds[page - 1]
@@ -41,7 +42,7 @@ export function useStudioMenus({ workspace, zoom, preferences, settings, change,
     if (!api) return
     const existing = api.getPanel(id)
     if (open ?? !existing) showPanel(api, id, panelTitle(id, t))
-    else if (existing) api.removePanel(existing)
+    else if (existing) closePanel(api, existing)
   }
   const setView = (key: 'dotGrid' | 'paperShadows' | 'dimensions') => {
     if (preferences) change(domain.StudioPreferences.createFrom({ ...preferences, [key]: !preferences[key] }))
@@ -80,6 +81,9 @@ export function useStudioMenus({ workspace, zoom, preferences, settings, change,
     ] },
     { label: t('View', 'Beeld'), actions: [
       { ...action('rulers', t('Rulers', 'Linialen'), () => useWorkspace.getState().setRulers(!rulers)), checked: rulers },
+      action('clear-rulers', t('Clear Rulers', 'Hulplijnen wissen'), () => {
+        if (document) useWorkspace.getState().clearGuides(document.id)
+      }, !hasGuides),
       { ...action('grid', t('Dot grid', 'Stippenraster'), () => setView('dotGrid'), !preferences || busy), checked: preferences?.dotGrid ?? true },
       { ...action('shadow', t('Paper shadows', 'Paginaschaduw'), () => setView('paperShadows'), !preferences || busy), checked: preferences?.paperShadows ?? true },
       { ...action('dimensions', t('Page dimensions', 'Pagina-afmetingen'), () => setView('dimensions'), !preferences || busy), checked: preferences?.dimensions ?? true },

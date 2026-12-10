@@ -8,6 +8,10 @@
 .folio-format input:not([type="range"]), .folio-format select { padding: 4px; }
 .folio-format .folio-font-picker { width: 125px; }
 .folio-format-size, .folio-format-buttons, .folio-color-head, .folio-color-recent { display: flex; gap: 4px; align-items: center; }
+.folio-format-buttons [data-text-style="bold"] { font-weight: 700; }
+.folio-format-buttons [data-text-style="italic"] { font-style: italic; }
+.folio-format-buttons [data-text-style="underline"] { text-decoration: underline; }
+.folio-format-buttons [data-text-style="strike"] { text-decoration: line-through; }
 .folio-format-size input { width: 50px; }
 .folio-format-fields .folio-format-buttons .control { min-width: 22px; padding-inline: 4px; }
 .folio-format .control[aria-pressed="true"] {

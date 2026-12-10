@@ -38,6 +38,9 @@
 .dockview-theme-folio .dv-tab { padding: 0; min-width: 0; }
 .dockview-theme-folio .dv-tab.dv-active-tab { box-shadow: inset 0 2px var(--color-accent); }
 .dockview-theme-folio .dv-groupview[data-folio-minimized] { visibility: hidden; }
+.dockview-theme-folio .dv-resize-container:has(.folio-panel-title[data-panel="assistant"]) {
+  min-height: var(--folio-assistant-panel-height);
+}
 .folio-panel-title { display: block; width: 100%; padding-inline: 8px; line-height: 31px; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; }
 .folio-panel-title:active { cursor: grabbing; }

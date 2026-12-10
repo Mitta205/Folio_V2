@@ -1,0 +1,27 @@
+.folio-text-layer { position: absolute; inset: 0; touch-action: none; }
+.folio-text-layer[data-tool="pan"] { pointer-events: none; }
+.folio-text-layer[data-tool="add"], .folio-text-layer[data-tool="pick"] { cursor: crosshair; }
+.folio-text-masks { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.folio-text-masks span, .folio-text-box-preview, .folio-text-block { position: absolute; }
+.folio-text-box-preview { border: 1px solid var(--color-accent); background: var(--color-accent-tint); pointer-events: none; }
+.folio-text-layer[data-tool="add"] .folio-text-block:not(:has(textarea)),
+.folio-text-layer[data-tool="pick"] .folio-text-block { pointer-events: none; }
+.folio-text-block { cursor: move; }
+.folio-text-block[data-match="yes"] { outline: 2px solid var(--color-find-match); }
+.folio-text-block[data-match="active"], .folio-text-block[data-selected="true"],
+[data-text-hover="true"] .folio-text-layer:is([data-tool="edit"], [data-tool="select"]) .folio-text-block:hover { outline: 1px solid var(--color-accent); }
+.folio-text-block[data-selected="true"] { z-index: 1; }
+.folio-text-content { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
+.folio-text-content textarea { display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden;
+  background: transparent; outline: 1px solid var(--color-accent); pointer-events: auto; }
+.folio-text-handle { position: absolute; width: var(--folio-text-handle-size); height: var(--folio-text-handle-size);
+  padding: 0; border: 1px solid var(--color-accent);
+  border-radius: 2px; background: var(--color-surface); pointer-events: auto; cursor: ew-resize; }
+.folio-text-handle[data-handle="left"] { left: 0; top: 50%; transform: translate(-50%, -50%); }
+.folio-text-handle[data-handle="right"] { right: 0; top: 50%; transform: translate(50%, -50%); }
+.folio-text-handle[data-handle="corner"] { right: 0; bottom: 0; transform: translate(50%, 50%); cursor: nwse-resize; }
+.folio-text-content[data-vertical="true"] .folio-text-handle:not([data-handle="corner"]) { cursor: ns-resize; }
+.folio-text-actions { display: flex; gap: 3px; position: absolute; bottom: calc(100% + 6px); left: 0; width: max-content;
+  max-width: 75vw; flex-wrap: wrap; background: var(--color-surface); box-shadow: var(--shadow-panel); padding: 4px;
+  border: 1px solid var(--color-border-hairline); border-radius: 6px; cursor: default; }
+.folio-text-actions[data-below="true"] { top: calc(100% + 6px); bottom: auto; }

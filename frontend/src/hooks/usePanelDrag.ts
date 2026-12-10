@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Box, DockviewApi, DockviewGroupPanel, DockviewPanelApi } from 'dockview-react'
-import { documentPanel, isPanelMinimized } from '../components/layout/panelLayout'
-import { preserveCanvasPosition } from './canvasDockPosition'
+import { assistantMinimumHeight, documentPanel, isPanelMinimized } from '../components/layout/panelLayout'
+import { preserveCanvasPosition } from './canvasPosition'
 
 type Side = 'left' | 'right' | 'top' | 'bottom'
 type Drop = { box: Box; side?: Side; group?: DockviewGroupPanel }
@@ -50,7 +50,8 @@ function dropTarget(event: PointerEvent, root: DOMRect, drag: Drag, container: D
 
   const floating = drag.panel.location.type === 'floating'
   const width = Math.min(floating ? drag.panel.width : Math.max(245, Math.min(drag.panel.width, 340)), root.width)
-  const height = Math.min(floating ? drag.panel.height : Math.max(200, Math.min(drag.panel.height, 400)), root.height)
+  const minimumHeight = drag.panel.id === 'assistant' ? assistantMinimumHeight : 200
+  const height = Math.min(Math.max(minimumHeight, floating ? drag.panel.height : Math.min(drag.panel.height, 400)), root.height)
   const leftGuides = [0, root.width - width], topGuides = [0, root.height - height]
   for (const peer of peers) {
     const box = peer.group.api.boundingBox

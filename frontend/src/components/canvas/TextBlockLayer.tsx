@@ -4,6 +4,7 @@ import type { CSSProperties, PointerEvent } from 'react'
 import { domain } from '../../services/bridge'
 import { textKey } from './FindReplaceBar'
 import type { FindMarks } from './FindReplaceBar'
+import '../../styles/text-layer.css'
 
 export type EditTool = 'edit' | 'add' | 'select' | 'pan'
 export type TextAction = 'add' | 'duplicate' | 'edit' | 'style' | 'move' | 'resize' | 'rotate' | 'revert' | 'clear' | 'delete' | 'replace' | 'replace-all'
@@ -23,6 +24,8 @@ type Props = {
   picking: boolean
   onSelect: (key: string) => void
   onApply: (action: TextAction, blocks: domain.TextBlock[]) => void
+  newText: { block?: domain.TextBlock; change: (block: domain.TextBlock) => void; finish: () => void }
+  onTextPlaced: () => void
   onPick: (point: Point, commit: boolean) => void
 }
 const scaleRect = (rect: domain.RectPt, zoom: number) => ({
@@ -106,36 +109,50 @@ const angleTransform = (block: domain.TextBlock, zoom: number) => {
 }
 
 export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool, busy, marks, picking, colorPreview,
-  onSelect, onApply, onPick }: Props) {
+  onSelect, onApply, newText, onTextPlaced, onPick }: Props) {
   const t = useTranslation()
   const layer = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const skipClick = useRef(false)
   const pickAt = useRef(0)
-  const [draft, setDraft] = useState<{ block: domain.TextBlock; added: boolean }>()
+  const [existingDraft, setExistingDraft] = useState<domain.TextBlock>()
   const [dragged, setDragged] = useState<domain.TextBlock>()
   const [box, setBox] = useState<domain.RectPt>()
   const [laidOut, setLaidOut] = useState(blocks)
   const editable = tool === 'edit' || tool === 'select'
-  const key = draft && textKey(draft.block)
+  const addedDraft = newText.block?.pageId === pageID ? newText.block : undefined
+  const draft = addedDraft ?? existingDraft
+  const key = draft && textKey(draft)
   const position = (event: { clientX: number; clientY: number }) => {
     const r = layer.current!.getBoundingClientRect()
     return { x: (event.clientX - r.left) / zoom, y: (event.clientY - r.top) / zoom }
   }
   const startEdit = (block: domain.TextBlock, added = false) => {
     onSelect(textKey(block))
-    setDraft({ block: reflowBlock(domain.TextBlock.createFrom({ ...block, isModified: true }), localHeight(block)), added })
+    const next = reflowBlock(domain.TextBlock.createFrom({ ...block, isModified: true }), localHeight(block))
+    if (added) newText.change(next)
+    else setExistingDraft(next)
   }
   const finishEdit = () => {
-    if (!draft) return
-    const { block, added } = draft
-    setDraft(undefined)
-    if (added || blocks.find(item => textKey(item) === textKey(block))?.text !== block.text) {
-      onApply(added ? 'add' : 'edit', [reflowBlock(block)])
+    if (addedDraft) newText.finish()
+    else if (existingDraft) {
+      setExistingDraft(undefined)
+      if (blocks.find(item => textKey(item) === key)?.text !== existingDraft.text) {
+        onApply('edit', [reflowBlock(existingDraft)])
+      }
     }
   }
-  useLayoutEffect(() => { if (key) input.current?.focus() }, [key])
+  const updateText = (value: string) => {
+    if (!draft) return
+    const next = reflowBlock(domain.TextBlock.createFrom({ ...draft, text: value }))
+    if (addedDraft) newText.change(next)
+    else setExistingDraft(next)
+  }
+  useLayoutEffect(() => {
+    if (!key || !input.current) return
+    input.current.focus({ preventScroll: true })
+  }, [key])
   useLayoutEffect(() => {
     setLaidOut(blocks.map(block => block.isModified ? reflowBlock(block, localHeight(block)) : block))
   }, [blocks])
@@ -144,6 +161,7 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
     if (busy || picking || event.button !== 0 || event.target === input.current) return
     event.stopPropagation()
     if (draft) { finishEdit(); if (block) onSelect(textKey(block)); return }
+    if (!block) event.preventDefault()
     skipClick.current = false
     event.currentTarget.setPointerCapture(event.pointerId)
     if (block) onSelect(textKey(block))
@@ -178,12 +196,15 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
     const rect = skipClick.current ? bounds(current.start, end) : domain.RectPt.createFrom({
       x: Math.max(0, Math.min(end.x, paper.width / zoom - 220)), y: Math.max(0, Math.min(end.y, paper.height / zoom - 32)), w: 220, h: 32,
     })
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     startEdit(createText(pageID, domain.RectPt.createFrom({ ...rect, w: Math.max(20, rect.w), h: Math.max(32, rect.h) })), true)
+    onTextPlaced()
   }
-  const visible = draft?.added ? [...laidOut, draft.block] : laidOut
+  const visible = addedDraft ? [...laidOut, addedDraft] : laidOut
   const actual = (block: domain.TextBlock) => {
     const id = textKey(block)
-    const override = [draft?.block, dragged, colorPreview].find(candidate => candidate && textKey(candidate) === id)
+    const overrides = addedDraft ? [colorPreview, addedDraft, dragged] : [existingDraft, dragged, colorPreview]
+    const override = overrides.find(candidate => candidate && textKey(candidate) === id)
     return override ?? block
   }
   return <div ref={layer} className="folio-text-layer" data-tool={picking ? 'pick' : tool}
@@ -192,7 +213,7 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
       if (tool === 'add') startDrag(event)
       else if (editable) { finishEdit(); onSelect('') }
     }}
-    onPointerMove={track} onPointerUp={endDrag} onPointerCancel={reset}
+    onPointerMove={track} onPointerUp={endDrag} onPointerCancel={reset} onLostPointerCapture={reset}
     onClick={event => { if (picking && !busy) onPick(position(event), true) }}>
     <div className="folio-text-masks" aria-hidden="true">
       {visible.flatMap(item => {
@@ -217,14 +238,14 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
         onFocus={() => { if (editable && !picking) onSelect(id) }}
         onKeyDown={event => { if (!editing && event.key === 'Enter' && editable && !busy) startEdit(item) }}
         onPointerDown={event => { if (editable) startDrag(event, item) }}
-        onDoubleClick={() => { if (editable && !picking && !busy && !skipClick.current) startEdit(item) }}>
+        onDoubleClick={() => { if (!editing && editable && !picking && !busy && !skipClick.current) startEdit(item) }}>
         <div className="folio-text-content" data-vertical={isVertical(block)} style={{
           width: localWidth(block), height: localHeight(block), transform: angleTransform(block, zoom),
           '--folio-text-handle-size': `${9 / zoom}px`,
         } as CSSProperties}>
-          {editing ? <textarea ref={input} aria-label={t("Edit text on page", "Tekst op de pagina bewerken")} value={block.text} style={layerStyle(block)}
-            onChange={event => setDraft({ ...draft!, block: reflowBlock(domain.TextBlock.createFrom({ ...block, text: event.target.value })) })}
-            onBlur={finishEdit} onKeyDown={event => {
+          {editing ? <textarea ref={input} data-new-text-editor={addedDraft ? true : undefined}
+            aria-label={t("Edit text on page", "Tekst op de pagina bewerken")} value={block.text} style={layerStyle(block)}
+            onChange={event => updateText(event.target.value)} onBlur={addedDraft ? undefined : finishEdit} onKeyDown={event => {
               if (event.key === 'Escape' && !picking) { event.preventDefault(); finishEdit() }
             }} /> : shown ? <div style={layerStyle(block)}>{block.text}</div> : null}
           {isSelected && !editing && ([['left', 'links'], ['right', 'rechts'], ['corner', 'hoek']] as const).map(([handle, nl]) =>
@@ -246,35 +267,4 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
       </div>
     })}
   </div>
-}
-export function TextLayerStyles() {
-  return <style>{`
-    .folio-text-layer { position: absolute; inset: 0; touch-action: none; }
-    .folio-text-layer[data-tool="pan"] { pointer-events: none; }
-    .folio-text-layer[data-tool="add"], .folio-text-layer[data-tool="pick"] { cursor: crosshair; }
-    .folio-text-masks { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
-    .folio-text-masks span, .folio-text-box-preview, .folio-text-block { position: absolute; }
-    .folio-text-box-preview { border: 1px solid var(--color-accent); background: var(--color-accent-tint); pointer-events: none; }
-    .folio-text-layer[data-tool="add"] .folio-text-block:not(:has(textarea)),
-    .folio-text-layer[data-tool="pick"] .folio-text-block { pointer-events: none; }
-    .folio-text-block { cursor: move; }
-    .folio-text-block[data-match="yes"] { outline: 2px solid var(--color-find-match); }
-    .folio-text-block[data-match="active"], .folio-text-block[data-selected="true"],
-    [data-text-hover="true"] .folio-text-layer:is([data-tool="edit"], [data-tool="select"]) .folio-text-block:hover { outline: 1px solid var(--color-accent); }
-    .folio-text-block[data-selected="true"] { z-index: 1; }
-    .folio-text-content { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
-    .folio-text-content textarea { display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden;
-      background: transparent; outline: 1px solid var(--color-accent); pointer-events: auto; }
-    .folio-text-handle { position: absolute; width: var(--folio-text-handle-size); height: var(--folio-text-handle-size);
-      padding: 0; border: 1px solid var(--color-accent);
-      border-radius: 2px; background: var(--color-surface); pointer-events: auto; cursor: ew-resize; }
-    .folio-text-handle[data-handle="left"] { left: 0; top: 50%; transform: translate(-50%, -50%); }
-    .folio-text-handle[data-handle="right"] { right: 0; top: 50%; transform: translate(50%, -50%); }
-    .folio-text-handle[data-handle="corner"] { right: 0; bottom: 0; transform: translate(50%, 50%); cursor: nwse-resize; }
-    .folio-text-content[data-vertical="true"] .folio-text-handle:not([data-handle="corner"]) { cursor: ns-resize; }
-    .folio-text-actions { display: flex; gap: 3px; position: absolute; bottom: calc(100% + 6px); left: 0; width: max-content;
-      max-width: 75vw; flex-wrap: wrap; background: var(--color-surface); box-shadow: var(--shadow-panel); padding: 4px;
-      border: 1px solid var(--color-border-hairline); border-radius: 6px; cursor: default; }
-    .folio-text-actions[data-below="true"] { top: calc(100% + 6px); bottom: auto; }
-  `}</style>
 }

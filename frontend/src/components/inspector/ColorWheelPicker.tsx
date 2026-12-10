@@ -2,6 +2,8 @@ import { useTranslation } from '../../hooks/useSettings'
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { Popover } from 'radix-ui'
+import { Pipette } from 'lucide-react'
+import { IconButton } from '../ui/button'
 
 type Props = {
   label: string
@@ -70,10 +72,10 @@ export function ColorWheelPicker({ label, value, recent, onPreview, onChange, on
       <Popover.Trigger asChild><button className="control" type="button">
         <span className="folio-swatch" style={{ backgroundColor: color }} />{label}
       </button></Popover.Trigger>
-      <button className="control" type="button" onClick={onPick}
-        aria-label={t(`Eyedropper for ${label}`, `Pipet voor ${label}`)}>{t('Eyedropper', 'Pipet')}</button>
+      <IconButton label={t('Pick color from page', 'Kleur op de pagina prikken') + ` (${label})`}
+        title={t('Eyedropper', 'Pipet')} onClick={onPick}><Pipette /></IconButton>
     </div>
-    <Popover.Portal><Popover.Content className="folio-popover folio-color-body" sideOffset={5} align="end">
+    <Popover.Portal><Popover.Content className="folio-popover folio-color-body" data-text-format sideOffset={5} align="end">
       <button className="folio-hsv-wheel" type="button" aria-label={t("Hue and saturation color wheel", "Kleurenwiel voor tint en verzadiging")}
         style={{ backgroundImage: `radial-gradient(circle closest-side, hsl(0 0% 100%), transparent), ${ring}` }}
         onPointerDown={event => {

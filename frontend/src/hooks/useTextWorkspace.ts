@@ -6,6 +6,7 @@ import { withTextColor, type ColorTarget } from '../components/inspector/TextFor
 import type { ToolMode } from '../store/workspace'
 import type { useDocument } from './useDocument'
 import { useTextPages } from './useTextPages'
+import { useNewTextDraft } from './useNewTextDraft'
 import { useAssistantThread } from '../store/assistant'
 
 export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode: ToolMode, viewport: RefObject<HTMLElement | null>) {
@@ -42,18 +43,31 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
     setFind(0)
   }, [document?.id])
 
-  const apply = (action: TextAction, blocks: domain.TextBlock[]) => {
+  const documentId = document?.id
+  const previewId = preview?.id
+  const apply = useCallback((action: TextAction, blocks: domain.TextBlock[]) => {
     setTextPreview(undefined)
-    if (document && preview) void run(() => ApplyText(document.id, preview.id, action, blocks))
+    if (documentId && previewId) void run(() => ApplyText(documentId, previewId, action, blocks))
+  }, [documentId, previewId, run])
+  const commitNewText = useCallback((block: domain.TextBlock) => apply('add', [reflowBlock(block)]), [apply])
+  const newText = useNewTextDraft(documentId, !!picker, commitNewText)
+  const formatBlock = newText.block && textKey(newText.block) === selection ? newText.block : selected
+  const changeNewText = (block: domain.TextBlock) => {
+    setTextPreview(undefined)
+    newText.change(block)
   }
-  const style = (block: domain.TextBlock, action: 'style' | 'rotate' = 'style') => apply(action, [reflowBlock(block)])
+  const style = (block: domain.TextBlock, action: 'style' | 'rotate' = 'style') => {
+    const next = reflowBlock(block)
+    if (newText.block && textKey(next) === textKey(newText.block)) changeNewText(next)
+    else apply(action, [next])
+  }
   const color = (target: ColorTarget, hex: string) => {
-    if (!selected) return
+    if (!formatBlock) return
     setRecent(current => [hex, ...current.filter(value => value !== hex)].slice(0, 8))
-    style(withTextColor(selected, target, hex))
+    style(withTextColor(formatBlock, target, hex))
   }
   const pick = (index: number, x: number, y: number, commit: boolean) => {
-    if (!picker || !preview || !selected || busy || pickCommit.current) return
+    if (!picker || !preview || !formatBlock || busy || pickCommit.current) return
     pickCommit.current = commit
     const request = ++pickRequest.current
     void PickTextColor(preview.id, index, x, y).then(hex => {
@@ -71,7 +85,8 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
   }, [viewport])
 
   return {
-    ...text, selection, select, selected, find, setFind, setMarks, picker, sampled, recent,
+    ...text, selection, select, selected, formatBlock, find, setFind, setMarks, picker, sampled, recent,
+    newText: { ...newText, change: changeNewText },
     textPreview, fonts, cancelPick, apply, style, color, pick, navigate,
     marks: { ...marks, assistant },
     pickColor: (target: ColorTarget) => { setSampled(''); setPicker(target) },

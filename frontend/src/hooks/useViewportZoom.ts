@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { resetCanvasInsets } from './canvasDockPosition'
+import { canvasInset, resetCanvasInsets } from './canvasPosition'
 
 export const minZoom = 0.4
 export const maxZoom = 2.5
@@ -59,7 +59,7 @@ export function useViewportZoom(zoomStep = 0.15) {
     if (!stage || width <= 0) return
     const styles = getComputedStyle(stage)
     const gutter = Number.parseFloat(styles.getPropertyValue('--stage-gutter'))
-    const topInset = parseFloat(styles.getPropertyValue('--folio-dock-inset-top')) || 0
+    const topInset = canvasInset(stage, 'top')
     const top = stage.scrollTop - topInset
     resetCanvasInsets(stage)
     stage.scrollTop = top

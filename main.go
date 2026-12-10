@@ -34,6 +34,7 @@ func main() {
 	err = wails.Run(&options.App{
 		Title: "Folio - PDF studio",
 		Width: 1200, Height: 860, MinWidth: 640, MinHeight: 420,
+		WindowStartState: options.Maximised,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 238, G: 240, B: 244, A: 255},
 		OnStartup:        startup,

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DockviewReact, themeLight, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps,
   type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import { Minus, Square, X } from 'lucide-react'
@@ -6,7 +6,7 @@ import { useTranslation } from '../../hooks/useSettings'
 import { usePanelDrag } from '../../hooks/usePanelDrag'
 import { useWorkspace, type PanelId } from '../../store/workspace'
 import { Button, IconButton } from '../ui/button'
-import { documentPanel, isPanelMinimized, panelTitle, restoreLayout, saveLayout, setPanelMinimized } from './panelLayout'
+import { assistantMinimumHeight, closePanel, documentPanel, isPanelMinimized, panelTitle, restoreLayout, saveLayout, setPanelMinimized } from './panelLayout'
 import 'dockview-react/dist/styles/dockview.css'
 import '../../styles/dockview.css'
 
@@ -24,19 +24,19 @@ function PanelContent({ api }: IDockviewPanelProps) {
 function PanelTitle({ api, containerApi }: IDockviewPanelHeaderProps) {
   const bind = useContext(PanelDragContext)
   const t = useTranslation()
-  return <span className="folio-panel-title" {...bind?.(api, containerApi)}>{panelTitle(api.id, t)}</span>
+  return <span className="folio-panel-title" data-panel={api.id} {...bind?.(api, containerApi)}>{panelTitle(api.id, t)}</span>
 }
 
 const components = { folio: PanelContent }
 const folioTheme = { ...themeLight, name: 'Folio', className: 'dockview-theme-folio', colorScheme: undefined }
 
-function PanelActions({ activePanel }: IDockviewHeaderActionsProps) {
+function PanelActions({ activePanel, containerApi }: IDockviewHeaderActionsProps) {
   const t = useTranslation()
   if (!activePanel || activePanel.id === documentPanel) return null
   const title = panelTitle(activePanel.id, t)
   return <div className="folio-panel-actions">
-    <IconButton label={t(`Minimize ${title}`, `${title} minimaliseren`)} onClick={() => setPanelMinimized(activePanel, true)}><Minus /></IconButton>
-    <IconButton label={t(`Close ${title}`, `${title} sluiten`)} onClick={() => activePanel.api.close()}><X /></IconButton>
+    <IconButton label={t(`Minimize ${title}`, `${title} minimaliseren`)} onClick={() => setPanelMinimized(containerApi, activePanel, true)}><Minus /></IconButton>
+    <IconButton label={t(`Close ${title}`, `${title} sluiten`)} onClick={() => closePanel(containerApi, activePanel)}><X /></IconButton>
   </div>
 }
 
@@ -84,7 +84,7 @@ export function DockviewWorkspace({ panels }: { panels: PanelContents }) {
   return <PanelContext.Provider value={panels}>
     <PanelDragContext.Provider value={bind}>
       <div className="folio-dock-area">
-        <div className="folio-dock-stage">
+        <div className="folio-dock-stage" style={{ '--folio-assistant-panel-height': `${assistantMinimumHeight}px` } as CSSProperties}>
           <DockviewReact ref={root} className="folio-dock" theme={folioTheme} components={components}
             disableDnd singleTabMode="fullwidth" disableTabsOverflowList floatingGroupDragHandle="tabbar"
             floatingGroupBounds="boundedWithinViewport" defaultTabComponent={PanelTitle}
@@ -94,12 +94,12 @@ export function DockviewWorkspace({ panels }: { panels: PanelContents }) {
         {minimized.length > 0 && <div className="folio-minimized-panels" role="group" aria-label={t('Minimized panels', 'Geminimaliseerde panels')}>
           {minimized.map(id => {
             const panel = api?.getPanel(id)
-            if (!panel) return null
+            if (!api || !panel) return null
             const title = panelTitle(id, t)
             return <div className="folio-minimized-panel" key={id}>
               <Button size="compact" variant="ghost" aria-label={t(`Restore ${title}`, `${title} herstellen`)}
-                onClick={() => setPanelMinimized(panel, false)}><Square />{title}</Button>
-              <IconButton label={t(`Close ${title}`, `${title} sluiten`)} onClick={() => panel.api.close()}><X /></IconButton>
+                onClick={() => setPanelMinimized(api, panel, false)}><Square />{title}</Button>
+              <IconButton label={t(`Close ${title}`, `${title} sluiten`)} onClick={() => closePanel(api, panel)}><X /></IconButton>
             </div>
           })}
         </div>}

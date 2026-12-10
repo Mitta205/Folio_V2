@@ -1,8 +1,9 @@
-import { useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react'
+import { canvasInset, scrollCanvas } from './canvasPosition'
 
-export function useCanvasPan(enabled: boolean, panTool: boolean) {
+export function useCanvasPan(viewport: RefObject<HTMLElement | null>, enabled: boolean, panTool: boolean) {
   const [panning, setPanning] = useState(false)
-  const start = useRef<{ id: number; buttons: number; x: number; y: number; left: number; top: number }>(null)
+  const start = useRef<{ id: number; middle: boolean; x: number; y: number; left: number; top: number }>(null)
 
   const stop = (event: PointerEvent<HTMLElement>) => {
     if (start.current?.id !== event.pointerId) return
@@ -20,22 +21,29 @@ export function useCanvasPan(enabled: boolean, panTool: boolean) {
     onMouseDownCapture: preventMiddleClick,
     onAuxClickCapture: preventMiddleClick,
     onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
-      if (!enabled || start.current || !event.isPrimary) return
+      const stage = viewport.current
+      if (!enabled || !stage || start.current || !event.isPrimary || !(event.target instanceof Element)) return
       const middle = event.button === 1
-      if (!middle && (!panTool || event.button !== 0 || (event.target instanceof Element && event.target.closest('button')))) return
+      const onStage = stage.contains(event.target)
+      if (middle ? !onStage && !event.target.closest('.folio-guide')
+        : !onStage || !panTool || event.button !== 0 || event.target.closest('button')) return
       event.preventDefault()
       event.stopPropagation()
-      const stage = event.currentTarget
-      start.current = { id: event.pointerId, buttons: middle ? 4 : 1, x: event.clientX, y: event.clientY,
-        left: stage.scrollLeft, top: stage.scrollTop }
-      stage.setPointerCapture(event.pointerId)
+      start.current = { id: event.pointerId, middle, x: event.clientX, y: event.clientY,
+        left: stage.scrollLeft - canvasInset(stage, 'left'), top: stage.scrollTop - canvasInset(stage, 'top') }
+      event.currentTarget.setPointerCapture(event.pointerId)
       setPanning(true)
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const origin = start.current
       if (origin?.id !== event.pointerId) return
-      if (!(event.buttons & origin.buttons)) { stop(event); return }
-      event.currentTarget.scrollTo(origin.left + origin.x - event.clientX, origin.top + origin.y - event.clientY)
+      if (!(event.buttons & (origin.middle ? 4 : 1))) { stop(event); return }
+      const stage = viewport.current
+      if (!stage) { stop(event); return }
+      const left = origin.left + origin.x - event.clientX + canvasInset(stage, 'left')
+      const top = origin.top + origin.y - event.clientY + canvasInset(stage, 'top')
+      if (origin.middle) scrollCanvas(stage, left, top)
+      else stage.scrollTo(left, top)
     },
     onPointerUp: stop,
     onPointerCancel: stop,

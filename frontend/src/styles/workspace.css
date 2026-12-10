@@ -99,14 +99,25 @@
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 .folio-viewer[data-rulers="true"]:has(.folio-rulers) { padding: 17px 0 0 22px; background: var(--color-surface-subtle); }
-.folio-rulers { position: absolute; z-index: 1; inset: 0; pointer-events: none; font: 9px var(--font-mono); color: var(--color-ink-muted); }
+.folio-rulers { position: absolute; z-index: 2; inset: 0; pointer-events: none; font: 9px var(--font-mono); color: var(--color-ink-muted); }
 .folio-ruler-unit { position: absolute; inset: 0 auto auto 0; width: 22px; height: 17px; text-align: center; }
-.folio-ruler-horizontal, .folio-ruler-vertical { position: absolute; overflow: hidden; background: var(--color-surface-subtle); }
+.folio-ruler-horizontal, .folio-ruler-vertical { position: absolute; overflow: hidden; pointer-events: auto; touch-action: none;
+  user-select: none; background: var(--color-surface-subtle); }
 .folio-ruler-horizontal { inset: 0 0 auto 22px; height: 17px; border-bottom: 1px solid var(--color-border-hairline); }
 .folio-ruler-vertical { inset: 17px auto 0 0; width: 22px; border-right: 1px solid var(--color-border-hairline); }
 .folio-ruler-horizontal span { position: absolute; bottom: 0; height: 4px; padding-left: 2px; border-left: 1px solid var(--color-border-hairline); }
 .folio-ruler-vertical span { position: absolute; right: 0; width: 4px; padding-top: 1px; border-top: 1px solid var(--color-border-hairline); }
 .folio-ruler-horizontal span[data-major="true"] { height: 12px; }
+.folio-guides { position: absolute; inset: 17px auto auto 22px; overflow: hidden; }
+.folio-guide { position: absolute; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+.folio-guide::after { content: ''; width: 100%; height: 100%; background: var(--color-accent); }
+.folio-guide[data-axis="horizontal"] { inset-inline: 0; height: 9px; transform: translateY(-50%); }
+.folio-guide[data-axis="horizontal"]::after { height: 1px; }
+.folio-guide[data-axis="vertical"] { inset-block: 0; width: 9px; transform: translateX(-50%); }
+.folio-guide[data-axis="vertical"]::after { width: 1px; }
+.folio-ruler-horizontal, .folio-guide[data-axis="horizontal"] { cursor: ns-resize; }
+.folio-ruler-vertical, .folio-guide[data-axis="vertical"] { cursor: ew-resize; }
+.folio-guide[data-preview="true"] { pointer-events: none; }
 .folio-ruler-vertical span[data-major="true"] { width: 20px; }
 .folio-statusbar {
   display: grid;

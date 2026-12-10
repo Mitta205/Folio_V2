@@ -2,8 +2,10 @@ import type { DockviewApi, IDockviewPanel, SerializedDockview } from 'dockview-r
 import { toast } from 'sonner'
 import { errorMessage } from '../../services/bridge'
 import { panelIds, type PanelId } from '../../store/workspace'
+import { preserveCanvasPosition } from '../../hooks/canvasPosition'
 
 export const documentPanel = 'document'
+export const assistantMinimumHeight = 260
 const layoutKey = 'folio.dock.v2'
 type Translate = (en: string, nl: string) => string
 
@@ -25,26 +27,43 @@ export function isPanelMinimized(panel: IDockviewPanel) {
   return panel.params?.minimized === true
 }
 
-export function setPanelMinimized(panel: IDockviewPanel, minimized: boolean) {
-  panel.api.updateParameters({ ...panel.params, minimized })
-  panel.group.element.inert = minimized
-  panel.group.element.toggleAttribute('data-folio-minimized', minimized)
-  panel.group.api.setVisible(!minimized)
-  if (!minimized) panel.api.setActive()
+function changePanelLayout(api: DockviewApi, change: () => void) {
+  const documentGroup = api.getPanel(documentPanel)?.group
+  if (documentGroup) preserveCanvasPosition(documentGroup.element, change)
+  else change()
 }
+
+export function closePanel(api: DockviewApi, panel: IDockviewPanel) {
+  changePanelLayout(api, () => panel.api.close())
+}
+
+export function setPanelMinimized(api: DockviewApi, panel: IDockviewPanel, minimized: boolean) {
+  changePanelLayout(api, () => {
+    panel.api.updateParameters({ ...panel.params, minimized })
+    panel.group.element.inert = minimized
+    panel.group.element.toggleAttribute('data-folio-minimized', minimized)
+    panel.group.api.setVisible(!minimized)
+    if (!minimized) panel.api.setActive()
+  })
+}
+
+const panelMinimumHeight = (id: string) => id === 'assistant' ? assistantMinimumHeight : 65
 
 export function showPanel(api: DockviewApi, id: PanelId, title: string) {
   const existing = api.getPanel(id)
   if (existing) {
-    if (isPanelMinimized(existing)) setPanelMinimized(existing, false)
+    if (isPanelMinimized(existing)) setPanelMinimized(api, existing, false)
     else existing.api.setActive()
     return
   }
   const width = Math.min(id === 'assistant' ? 330 : 270, api.width - 24)
-  const height = Math.min(390, api.height - 24)
+  const height = Math.max(panelMinimumHeight(id), Math.min(390, api.height - 24))
   const offset = (api.panels.filter(panel => panel.api.location.type === 'floating').length % 5) * 22
-  api.addPanel({ id, title, component: 'folio', renderer: 'always', minimumWidth: 112, minimumHeight: 65,
-    floating: { width, height, x: (api.width - width) / 2 + offset, y: (api.height - height) / 2 + offset } })
+  changePanelLayout(api, () => {
+    api.addPanel({ id, title, component: 'folio', renderer: 'always', minimumWidth: id === 'assistant' ? 170 : 112,
+      minimumHeight: panelMinimumHeight(id),
+      floating: { width, height, x: (api.width - width) / 2 + offset, y: (api.height - height) / 2 + offset } })
+  })
 }
 
 export function resetLayout(api: DockviewApi, t: Translate) {
@@ -60,7 +79,7 @@ export function resetLayout(api: DockviewApi, t: Translate) {
   ] as const
   for (const options of panels) {
     api.addPanel({ ...options, title: panelTitle(options.id, t), component: 'folio', renderer: 'always',
-      minimumWidth: options.id === 'assistant' ? 170 : 112, minimumHeight: 65 })
+      minimumWidth: options.id === 'assistant' ? 170 : 112, minimumHeight: panelMinimumHeight(options.id) })
   }
   center.group.header.hidden = true
   center.api.setActive()
@@ -73,13 +92,20 @@ export function restoreLayout(api: DockviewApi, t: Translate) {
       const state: SerializedDockview = JSON.parse(stored)
       const known = new Set<string>([documentPanel, ...panelIds])
       if (state.panels[documentPanel] && Object.values(state.panels).every(panel => known.has(panel.id))) {
+        const assistant = state.panels.assistant
+        if (assistant) assistant.minimumHeight = assistantMinimumHeight
+        for (const floating of state.floatingGroups ?? []) {
+          if (floating.data?.views.includes('assistant')) {
+            floating.position.height = Math.max(floating.position.height, assistantMinimumHeight)
+          }
+        }
         api.fromJSON(state)
         const center = api.getPanel(documentPanel)
         if (center && api.groups.every(group => group.size === 1)) {
           center.group.header.hidden = true
           for (const panel of api.panels) {
             panel.api.setTitle(panelTitle(panel.id, t))
-            if (isPanelMinimized(panel)) setPanelMinimized(panel, true)
+            if (isPanelMinimized(panel)) setPanelMinimized(api, panel, true)
           }
           return
         }

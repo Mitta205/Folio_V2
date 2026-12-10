@@ -1,10 +1,13 @@
-.folio-assistant { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--color-surface); }
-.folio-assistant-conversation { overflow: auto; padding: 14px 12px; scrollbar-color: var(--scroll-thumb) transparent; }
+.folio-assistant { --folio-assistant-answer-height: 112px; height: 100%; min-height: var(--folio-assistant-answer-height);
+  display: grid; grid-template-rows: minmax(var(--folio-assistant-answer-height), 1fr) minmax(0, auto); background: var(--color-surface); }
+.folio-assistant-conversation { min-height: var(--folio-assistant-answer-height); overflow: auto;
+  padding: 14px 12px; scrollbar-color: var(--scroll-thumb) transparent; }
 .folio-assistant-intro { max-width: 260px; margin: 22px 4px; }
 .folio-assistant-intro svg { color: var(--color-accent-ink); margin-bottom: 12px; }
 .folio-assistant-intro h3 { margin: 0 0 6px; font-size: 15px; }
 .folio-assistant-intro p { margin: 0; color: var(--color-ink-secondary); }
-.folio-assistant-composer { min-width: 0; display: grid; gap: 7px; padding: 10px 12px; border-top: 1px solid var(--color-border-hairline); background: var(--color-surface-subtle); }
+.folio-assistant-composer { min-width: 0; overflow: auto; display: grid; gap: 7px; padding: 10px 12px;
+  border-top: 1px solid var(--color-border-hairline); background: var(--color-surface-subtle); }
 .folio-assistant-context, .folio-composer-actions, .folio-turn-actions { display: flex; align-items: center; gap: 5px; }
 .folio-assistant-context > :last-child { min-width: 0; }
 .folio-assistant-status { margin: 0; color: var(--color-ink-muted); font-size: 11px; }

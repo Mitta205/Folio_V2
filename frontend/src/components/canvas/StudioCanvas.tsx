@@ -11,6 +11,7 @@ import { useTranslation } from '../../hooks/useSettings'
 import type { domain } from '../../services/bridge'
 import type { ToolMode } from '../../store/workspace'
 import { CanvasRulers } from './CanvasRulers'
+import { useCanvasPan } from '../../hooks/useCanvasPan'
 
 type Props = {
   workspace: ReturnType<typeof useDocument>
@@ -22,14 +23,17 @@ type Props = {
   tool: 'select' | 'edit' | 'add' | 'pan'
   page: number
   onPage: (page: number) => void
+  onTextPlaced: () => void
   rulers: boolean
   ask: (block?: string) => void
   showFind: () => void
 }
 
-export function StudioCanvas({ workspace, zoom, overlay, text, preferences, mode, tool, page, onPage, rulers, ask, showFind }: Props) {
+export function StudioCanvas({ workspace, zoom, overlay, text, preferences, mode, tool, page, onPage, onTextPlaced, rulers, ask, showFind }: Props) {
   const t = useTranslation()
   const { document, busy } = workspace
+  const pageId = document?.pageIds[page - 1]
+  const pan = useCanvasPan(zoom.viewport, !!document, mode === 'edit' && tool === 'pan' && !text.picker)
   const newContext = (event: React.MouseEvent) => {
     if (!(event.target instanceof Element)) return
     const key = event.target.closest<HTMLElement>('[data-text-key]')?.dataset.textKey
@@ -38,17 +42,19 @@ export function StudioCanvas({ workspace, zoom, overlay, text, preferences, mode
   return <ContextMenu.Root>
     <ContextMenu.Trigger asChild disabled={!document || busy || overlay.modal || !!overlay.placement || !!text.picker}>
       <div className="folio-viewer" data-grid={preferences?.dotGrid} data-shadows={preferences?.paperShadows}
-        data-rulers={rulers} data-dimensions={preferences?.dimensions} data-text-hover="true" onContextMenuCapture={newContext}>
-        {rulers && document && <CanvasRulers viewport={zoom.viewport} zoom={zoom.zoom} page={page} />}
+        data-rulers={rulers} data-dimensions={preferences?.dimensions} data-text-hover="true" onContextMenuCapture={newContext} {...pan}>
         <DocumentStage doc={document?.preview ?? null} documentId={document?.id} viewport={zoom.viewport} attachViewport={zoom.attachViewport}
-          zoom={zoom.zoom} busy={busy} onPageChange={onPage} pan={mode === 'edit' && tool === 'pan' && !text.picker}
+          zoom={zoom.zoom} busy={busy} onPageChange={onPage}
           renderText={index => document && <>
             <TextBlockLayer key={mode === 'edit' ? 'text-edit' : 'text-view'} pageID={document.pageIds[index]} zoom={zoom.zoom}
               tool={mode === 'edit' ? tool : 'pan'} blocks={text.pages[index] ?? []} original={text.original?.[index] ?? []}
               selected={text.selection} busy={busy} marks={text.marks} colorPreview={text.textPreview} picking={!!text.picker}
-              onSelect={text.select} onApply={text.apply} onPick={({ x, y }, commit) => text.pick(index, x, y, commit)} />
+              onSelect={text.select} onApply={text.apply} newText={text.newText} onTextPlaced={onTextPlaced}
+              onPick={({ x, y }, commit) => text.pick(index, x, y, commit)} />
             {overlay.render(index, zoom.zoom, mode !== 'edit')}
           </>} />
+        {rulers && document && pageId && <CanvasRulers key={document.id} viewport={zoom.viewport} zoom={zoom.zoom}
+          page={page} pageId={pageId} documentId={document.id} />}
         {overlay.placement && <div className="folio-pipette" role="status">{overlay.placement.kind === 'signature'
           ? t('Click a page to place the signature.', 'Klik op een pagina om de handtekening te plaatsen.')
           : t('Click a page to place the image.', 'Klik op een pagina om de afbeelding te plaatsen.')}

@@ -85,7 +85,7 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
       <button className="control icon-button" aria-label={t("Increase font size", "Lettergrootte vergroten")} onClick={() => setSize(style.fontSize + 1)}>+</button>
     </div>
     <div className="folio-format-buttons" role="group" aria-label={t("Text style", "Tekststijl")}>
-      {styleButtons.map(([name, enKey, nlKey, en, nl]) => <button key={name} className="control" aria-label={t(en, nl)} title={t(en, nl)}
+      {styleButtons.map(([name, enKey, nlKey, en, nl]) => <button key={name} className="control" data-text-style={name} aria-label={t(en, nl)} title={t(en, nl)}
         aria-pressed={style[name]} onClick={() => onChange(updateStyle({ [name]: !style[name] }))}>{t(enKey, nlKey)}</button>)}
     </div>
     {colorPicker('ink', style.ink, t('Ink color', 'Inktkleur'))}
@@ -95,7 +95,7 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
     </div>
     <Popover.Root>
       <Popover.Trigger asChild><IconButton label={t('More text settings', 'Meer tekstinstellingen')}><SlidersHorizontal /></IconButton></Popover.Trigger>
-      <Popover.Portal><Popover.Content className="folio-popover folio-tool-popover" sideOffset={7} align="end">
+      <Popover.Portal><Popover.Content className="folio-popover folio-tool-popover" data-text-format sideOffset={7} align="end">
         <fieldset className="folio-format" disabled={busy}>
           <Accordion.Root type="multiple" className="folio-properties-details">
             <Accordion.Item value="typography">
