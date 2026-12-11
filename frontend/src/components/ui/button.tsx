@@ -1,8 +1,9 @@
-import type { ComponentProps } from 'react'
+import { useContext, type ComponentProps } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { clsx } from 'clsx'
 import { Slot, Tooltip } from 'radix-ui'
 import { twMerge } from 'tailwind-merge'
+import { PortalTarget } from './portalTarget'
 
 const buttonVariants = cva(
   'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0',
@@ -31,8 +32,9 @@ export function Button({ className, variant, size, asChild, type = 'button', ...
 }
 
 export function IconButton({ label, variant = 'ghost', ...props }: Props & { label: string }) {
+  const portal = useContext(PortalTarget)
   return <Tooltip.Root>
     <Tooltip.Trigger asChild><Button size="icon" variant={variant} aria-label={label} {...props} /></Tooltip.Trigger>
-    <Tooltip.Portal><Tooltip.Content className="folio-tooltip" sideOffset={5}>{label}</Tooltip.Content></Tooltip.Portal>
+    <Tooltip.Portal container={portal}><Tooltip.Content className="folio-tooltip" sideOffset={5}>{label}</Tooltip.Content></Tooltip.Portal>
   </Tooltip.Root>
 }

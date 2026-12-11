@@ -72,6 +72,9 @@
 }
 .folio-action-row { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; min-height: 40px; }
 .folio-header-actions { display: flex; align-items: center; gap: 2px; }
+.folio-header-actions .folio-header-button { height: 37px; padding-inline: 12px; font-size: 14px; }
+.folio-header-actions .folio-header-icon { width: 37px; padding-inline: 0; }
+.folio-header-actions .folio-header-button svg { width: 18px; height: 18px; }
 .folio-header-settings { display: flex; justify-content: safe center; align-items: center; min-width: 0;
   overflow: auto; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .folio-header-settings > * { flex: 0 0 auto; }
@@ -86,7 +89,8 @@
 .folio-document-name input, .folio-compact-input { padding: 3px 6px; border: 1px solid var(--color-border-hairline); border-radius: 4px; background: var(--color-surface-subtle); }
 .folio-compact-input { width: 75px; font-family: var(--font-mono); }
 .folio-workspace { display: grid; grid-template-columns: 43px minmax(0, 1fr); min-width: 0; min-height: 0; }
-.folio-toolrail { display: flex; align-items: center; flex-direction: column; gap: 3px; padding: 7px 3px; overflow: auto; background: var(--color-surface); border-right: 1px solid var(--color-border-hairline); }
+.folio-toolrail { display: flex; align-items: center; flex-direction: column; gap: 3px; padding: 7px 1px; overflow: hidden auto; scrollbar-width: thin; background: var(--color-surface); border-right: 1px solid var(--color-border-hairline); }
+.folio-toolrail > * { flex-shrink: 0; }
 .folio-tool-divider { width: 26px; height: 1px; flex-shrink: 0; margin: 3px 0; background: var(--color-border-hairline); }
 .folio-tool-split { display: grid; grid-template-columns: 25px 11px; }
 .folio-tool-split > button:first-child { width: 25px; height: 30px; }

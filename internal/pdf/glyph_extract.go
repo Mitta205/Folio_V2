@@ -35,8 +35,10 @@ func ExtractGlyphs(ctx context.Context, data []byte, family string) (domain.Hybr
 	}
 	var outlines []extracted
 	regularStems := map[string]float64{}
-	for _, face := range faces {
-		if !sameFontFamily(face.family, family) {
+	familyKey := fontVariantKey(family)
+	for i, key := range fontGroupKeys(faces) {
+		face := faces[i]
+		if key != familyKey && !sameFontFamily(face.family, family) {
 			continue
 		}
 		glyphs, err := face.outlines(ctx)

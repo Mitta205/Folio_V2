@@ -38,6 +38,11 @@ func Export(c context.Context, state domain.DocumentState, pages []domain.PageRe
 			return nil, err
 		}
 		if page := edits[ref.ID]; page != nil {
+			if images := overlayImages(page.overlays); len(images) != 0 {
+				if _, err := walkImagePage(c, doc, i+1, ref.ID, images); err != nil {
+					return nil, fmt.Errorf("export embedded images on page %d: %w", i+1, err)
+				}
+			}
 			if err := exportPage(c, doc, i+1, page, fonts); err != nil {
 				return nil, fmt.Errorf("export page %d: %w", i+1, err)
 			}
@@ -117,6 +122,9 @@ func exportPage(c context.Context, doc *model.Context, number int, edits *pageEd
 		}
 	}
 	for _, overlay := range edits.overlays {
+		if overlay.Kind == domain.EmbeddedImage {
+			continue
+		}
 		if err := canvas.drawOverlay(overlay, edits.notes[overlay.ID]); err != nil {
 			return err
 		}
@@ -140,8 +148,12 @@ type exportFace struct {
 }
 
 func exportFaceFor(style domain.TextStyle) exportFace {
-	named := faceStyle(style.Font)
-	return exportFace{style.Font, styleOf(style.Bold || named.Bold(), style.Italic || named.Italic())}
+	name := style.Font
+	if style.RawName != "" && stripFontSubset(style.RawName) == name {
+		name = style.RawName
+	}
+	named := faceStyle(name)
+	return exportFace{name, styleOf(style.Bold || named.Bold(), style.Italic || named.Italic())}
 }
 
 func (p *exportCanvas) drawExportText(block domain.TextBlock, face *embeddedFace) error {
@@ -151,7 +163,13 @@ func (p *exportCanvas) drawExportText(block domain.TextBlock, face *embeddedFace
 	if !block.IsModified || block.Text == "" {
 		return nil
 	}
-	id, err := p.resource("Font", *face.ref)
+	var id string
+	var err error
+	if face.ref == nil {
+		id, _, err = p.textFont(domain.TextStyle{Font: "Helvetica"})
+	} else {
+		id, err = p.resource("Font", *face.ref)
+	}
 	if err != nil {
 		return err
 	}
@@ -192,8 +210,16 @@ func (p *exportCanvas) drawEmbeddedLine(id string, face *embeddedFace, style dom
 		mode = 2
 		p.write("%.6f w 1 j\n", style.OpticalStroke)
 	}
-	p.write("BT /%s %.6f Tf %d Tr %.6f Tc 1 0 0 -1 %.6f %.6f Tm [%s] TJ ET\n",
-		id, style.FontSize, mode, style.LetterSpacing, x, baseline, face.encode(line.value, spacing*1000/style.FontSize))
+	if face.ref == nil {
+		p.drawLocalOutlines(face, style, line.value, x, baseline, spacing)
+		if text := winAnsi(line.value); text != "" {
+			p.write("BT /%s %.6f Tf 3 Tr %.6f Tc %.6f Tw 1 0 0 -1 %.6f %.6f Tm <%x> Tj ET\n",
+				id, style.FontSize, style.LetterSpacing, spacing, x, baseline, text)
+		}
+	} else {
+		p.write("BT /%s %.6f Tf %d Tr %.6f Tc 1 0 0 -1 %.6f %.6f Tm [%s] TJ ET\n",
+			id, style.FontSize, mode, style.LetterSpacing, x, baseline, face.encode(line.value, spacing*1000/style.FontSize))
+	}
 	p.write("%.6f w\n", max(.5, style.FontSize/16))
 	end := line.width + float64(strings.Count(line.value, " "))*spacing
 	if style.Underline {

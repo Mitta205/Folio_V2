@@ -30,6 +30,7 @@ func (a *App) FontLibrary() ([]domain.FontPreview, error) {
 }
 
 func fontPreview(asset domain.FontAsset) domain.FontPreview {
+	asset.Aliases = pdf.FontPreviewAliases(asset.StudioFont)
 	return domain.FontPreview{Font: asset.StudioFont, Data: base64.StdEncoding.EncodeToString(asset.Data)}
 }
 

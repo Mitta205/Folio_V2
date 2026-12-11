@@ -279,6 +279,7 @@ export class FontAuditEntry {
     "category": string;
     "status": string;
     "similar": string[];
+    "localFonts"?: { [_ in string]?: LocalFontMatch };
 
     /** Creates a new FontAuditEntry instance. */
     constructor($$source: Partial<FontAuditEntry> = {}) {
@@ -313,12 +314,16 @@ export class FontAuditEntry {
     static createFrom($$source: any = {}): FontAuditEntry {
         const $$createField1_0 = $$createType4;
         const $$createField6_0 = $$createType4;
+        const $$createField7_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("names" in $$parsedSource) {
             $$parsedSource["names"] = $$createField1_0($$parsedSource["names"]);
         }
         if ("similar" in $$parsedSource) {
             $$parsedSource["similar"] = $$createField6_0($$parsedSource["similar"]);
+        }
+        if ("localFonts" in $$parsedSource) {
+            $$parsedSource["localFonts"] = $$createField7_0($$parsedSource["localFonts"]);
         }
         return new FontAuditEntry($$parsedSource as Partial<FontAuditEntry>);
     }
@@ -344,7 +349,7 @@ export class FontPreview {
      * Creates a new FontPreview instance from a string or object.
      */
     static createFrom($$source: any = {}): FontPreview {
-        const $$createField0_0 = $$createType9;
+        const $$createField0_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("font" in $$parsedSource) {
             $$parsedSource["font"] = $$createField0_0($$parsedSource["font"]);
@@ -476,7 +481,7 @@ export class HistoryState {
      * Creates a new HistoryState instance from a string or object.
      */
     static createFrom($$source: any = {}): HistoryState {
-        const $$createField0_0 = $$createType11;
+        const $$createField0_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -505,12 +510,41 @@ export class HybridFontFamily {
      * Creates a new HybridFontFamily instance from a string or object.
      */
     static createFrom($$source: any = {}): HybridFontFamily {
-        const $$createField1_0 = $$createType13;
+        const $$createField1_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("styles" in $$parsedSource) {
             $$parsedSource["styles"] = $$createField1_0($$parsedSource["styles"]);
         }
         return new HybridFontFamily($$parsedSource as Partial<HybridFontFamily>);
+    }
+}
+
+export class LocalFontMatch {
+    "names": string[];
+    "style": FontStyle;
+
+    /** Creates a new LocalFontMatch instance. */
+    constructor($$source: Partial<LocalFontMatch> = {}) {
+        if (!("names" in $$source)) {
+            this["names"] = [];
+        }
+        if (!("style" in $$source)) {
+            this["style"] = FontStyle.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LocalFontMatch instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LocalFontMatch {
+        const $$createField0_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("names" in $$parsedSource) {
+            $$parsedSource["names"] = $$createField0_0($$parsedSource["names"]);
+        }
+        return new LocalFontMatch($$parsedSource as Partial<LocalFontMatch>);
     }
 }
 
@@ -566,6 +600,8 @@ export class Overlay {
     "author": string;
     "resolved": boolean;
     "asset": string;
+    "sourceObject"?: string;
+    "hidden"?: boolean;
 
     /** Creates a new Overlay instance. */
     constructor($$source: Partial<Overlay> = {}) {
@@ -619,8 +655,8 @@ export class Overlay {
      * Creates a new Overlay instance from a string or object.
      */
     static createFrom($$source: any = {}): Overlay {
-        const $$createField3_0 = $$createType14;
-        const $$createField5_0 = $$createType16;
+        const $$createField3_0 = $$createType16;
+        const $$createField5_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rect" in $$parsedSource) {
             $$parsedSource["rect"] = $$createField3_0($$parsedSource["rect"]);
@@ -750,7 +786,7 @@ export class RetrievedGlyph {
      * Creates a new RetrievedGlyph instance from a string or object.
      */
     static createFrom($$source: any = {}): RetrievedGlyph {
-        const $$createField2_0 = $$createType19;
+        const $$createField2_0 = $$createType21;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("contours" in $$parsedSource) {
             $$parsedSource["contours"] = $$createField2_0($$parsedSource["contours"]);
@@ -874,8 +910,8 @@ export class StudioDocument {
      * Creates a new StudioDocument instance from a string or object.
      */
     static createFrom($$source: any = {}): StudioDocument {
-        const $$createField2_0 = $$createType20;
-        const $$createField3_0 = $$createType22;
+        const $$createField2_0 = $$createType22;
+        const $$createField3_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
             $$parsedSource["source"] = $$createField2_0($$parsedSource["source"]);
@@ -992,7 +1028,7 @@ export class StudioPreferences {
      * Creates a new StudioPreferences instance from a string or object.
      */
     static createFrom($$source: any = {}): StudioPreferences {
-        const $$createField0_0 = $$createType23;
+        const $$createField0_0 = $$createType25;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("appearance" in $$parsedSource) {
             $$parsedSource["appearance"] = $$createField0_0($$parsedSource["appearance"]);
@@ -1054,7 +1090,7 @@ export class StyleVariant {
      * Creates a new StyleVariant instance from a string or object.
      */
     static createFrom($$source: any = {}): StyleVariant {
-        const $$createField2_0 = $$createType25;
+        const $$createField2_0 = $$createType27;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("glyphs" in $$parsedSource) {
             $$parsedSource["glyphs"] = $$createField2_0($$parsedSource["glyphs"]);
@@ -1076,6 +1112,8 @@ export class TextBlock {
     "background": string;
     "backgroundMode": BgMatchMode;
     "backgroundCustom": string;
+    "borderColor"?: string;
+    "borderWidth"?: number;
 
     /** Creates a new TextBlock instance. */
     constructor($$source: Partial<TextBlock> = {}) {
@@ -1123,9 +1161,9 @@ export class TextBlock {
      * Creates a new TextBlock instance from a string or object.
      */
     static createFrom($$source: any = {}): TextBlock {
-        const $$createField3_0 = $$createType14;
-        const $$createField5_0 = $$createType26;
-        const $$createField8_0 = $$createType27;
+        const $$createField3_0 = $$createType16;
+        const $$createField5_0 = $$createType28;
+        const $$createField8_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rect" in $$parsedSource) {
             $$parsedSource["rect"] = $$createField3_0($$parsedSource["rect"]);
@@ -1142,6 +1180,8 @@ export class TextBlock {
 
 export class TextStyle {
     "font": string;
+    "rawName"?: string;
+    "displayName"?: string;
     "fontSize": number;
     "bold": boolean;
     "italic": boolean;
@@ -1213,22 +1253,24 @@ const $$createType5 = HistoryState.createFrom;
 const $$createType6 = $Create.Array($$createType0);
 const $$createType7 = Overlay.createFrom;
 const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = StudioFont.createFrom;
-const $$createType10 = HistoryEntry.createFrom;
-const $$createType11 = $Create.Array($$createType10);
-const $$createType12 = StyleVariant.createFrom;
+const $$createType9 = LocalFontMatch.createFrom;
+const $$createType10 = $Create.Map($Create.Any, $$createType9);
+const $$createType11 = StudioFont.createFrom;
+const $$createType12 = HistoryEntry.createFrom;
 const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = RectPt.createFrom;
-const $$createType15 = PointPt.createFrom;
-const $$createType16 = $Create.Array($$createType15);
-const $$createType17 = GlyphPoint.createFrom;
+const $$createType14 = StyleVariant.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = RectPt.createFrom;
+const $$createType17 = PointPt.createFrom;
 const $$createType18 = $Create.Array($$createType17);
-const $$createType19 = $Create.Array($$createType18);
-const $$createType20 = SourceMeta.createFrom;
-const $$createType21 = PageDescriptor.createFrom;
-const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = StudioSettings.createFrom;
-const $$createType24 = RetrievedGlyph.createFrom;
-const $$createType25 = $Create.Array($$createType24);
-const $$createType26 = TextStyle.createFrom;
-const $$createType27 = $Create.Array($$createType14);
+const $$createType19 = GlyphPoint.createFrom;
+const $$createType20 = $Create.Array($$createType19);
+const $$createType21 = $Create.Array($$createType20);
+const $$createType22 = SourceMeta.createFrom;
+const $$createType23 = PageDescriptor.createFrom;
+const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = StudioSettings.createFrom;
+const $$createType26 = RetrievedGlyph.createFrom;
+const $$createType27 = $Create.Array($$createType26);
+const $$createType28 = TextStyle.createFrom;
+const $$createType29 = $Create.Array($$createType16);

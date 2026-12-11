@@ -165,15 +165,17 @@ func textBaseline(instance pdfium.Pdfium, page references.FPDF_TEXTPAGE, p respo
 func extractedStyle(font *responses.FontInformation, height float64) domain.TextStyle {
 	style := domain.TextStyle{Font: "Helvetica", FontSize: max(1, height), LineHeight: 1.15, Alignment: "left"}
 	if font != nil {
-		if font.Name != "" {
-			style.Font = font.Name
+		if name := stripFontSubset(font.Name); name != "" {
+			style.Font = name
+			style.RawName = font.Name
 		}
+		style.DisplayName = fontDisplayName(style.Font)
 		if font.RenderedSize > 0 {
 			style.FontSize = font.RenderedSize
 		}
-		name := strings.ToLower(style.Font)
-		style.Bold = font.Weight >= 600 || strings.Contains(name, "bold")
-		style.Italic = font.Flags&64 != 0 || strings.Contains(name, "italic") || strings.Contains(name, "oblique")
+		face := faceStyle(style.Font)
+		style.Bold = font.Weight >= 600 || face.Bold()
+		style.Italic = font.Flags&64 != 0 || face.Italic()
 	}
 	return style
 }

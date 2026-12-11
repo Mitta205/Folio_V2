@@ -95,6 +95,12 @@ export function DownloadStudioFont(family: string, id: string): $CancellableProm
     return $Call.ByID(3608747101, family, id);
 }
 
+export function EmbeddedImages(id: string, preview: string): $CancellablePromise<domain$0.Overlay[][]> {
+    return $Call.ByID(2165716066, id, preview).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
 export function ExportFinalPDF(id: string): $CancellablePromise<boolean> {
     return $Call.ByID(2172047606, id);
 }
@@ -111,7 +117,7 @@ export function ExtractPages(id: string, ids: string[]): $CancellablePromise<boo
 
 export function FontAudit(preview: string): $CancellablePromise<domain$0.FontAuditEntry[]> {
     return $Call.ByID(1899747722, preview).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType10($result);
     });
 }
 
@@ -121,7 +127,7 @@ export function FontCharacters(): $CancellablePromise<string> {
 
 export function FontLibrary(): $CancellablePromise<domain$0.FontPreview[]> {
     return $Call.ByID(2652483062).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
     });
 }
 
@@ -137,13 +143,13 @@ export function InstallUpdate(): $CancellablePromise<void> {
 
 export function ListDrafts(): $CancellablePromise<storage$0.DraftInfo[]> {
     return $Call.ByID(984577770).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType14($result);
     });
 }
 
 export function ListSignatures(): $CancellablePromise<domain$0.Signature[]> {
     return $Call.ByID(2824187989).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType16($result);
     });
 }
 
@@ -179,7 +185,7 @@ export function OpenPDF(path: string): $CancellablePromise<domain$0.DocumentView
 
 export function OpenRouterModels(): $CancellablePromise<domain$0.AIModel[]> {
     return $Call.ByID(3390400065).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType18($result);
     });
 }
 
@@ -207,7 +213,7 @@ export function PickTextColor(preview: string, index: number, x: number, y: numb
 
 export function PreviewHybridFont(family: domain$0.HybridFontFamily, style: string, thickness: number): $CancellablePromise<domain$0.FontPreview> {
     return $Call.ByID(4194244161, family, style, thickness).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType11($result);
     });
 }
 
@@ -221,8 +227,8 @@ export function RenameDocument(id: string, title: string): $CancellablePromise<d
     });
 }
 
-export function RenderPage(id: string, index: number, token: number, zoom: number, dpr: number): $CancellablePromise<string> {
-    return $Call.ByID(3644717501, id, index, token, zoom, dpr);
+export function RenderPage(id: string, index: number, token: number, zoom: number, dpr: number, images: domain$0.Overlay[]): $CancellablePromise<string> {
+    return $Call.ByID(3644717501, id, index, token, zoom, dpr, images);
 }
 
 export function RenderThumbnail(id: string, index: number): $CancellablePromise<string> {
@@ -237,7 +243,7 @@ export function ReopenFontFamily(family: string): $CancellablePromise<domain$0.H
 
 export function Samples(): $CancellablePromise<domain$0.SampleDescriptor[]> {
     return $Call.ByID(949886433).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType20($result);
     });
 }
 
@@ -251,7 +257,7 @@ export function SaveHybridFont(family: domain$0.HybridFontFamily, thickness: num
 
 export function SaveSignature(image: string): $CancellablePromise<domain$0.Signature> {
     return $Call.ByID(534505507, image).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType15($result);
     });
 }
 
@@ -265,13 +271,13 @@ export function StopGlyphSynthesis(id: string): $CancellablePromise<void> {
 
 export function SynthesizeGlyphBatch(id: string, request: domain$0.GlyphSynthesisRequest, family: domain$0.HybridFontFamily): $CancellablePromise<domain$0.RetrievedGlyph[]> {
     return $Call.ByID(1599687768, id, request, family).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType22($result);
     });
 }
 
 export function TextPage(id: string, preview: string, index: number): $CancellablePromise<domain$0.TextBlock[]> {
     return $Call.ByID(57727514, id, preview, index).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType24($result);
     });
 }
 
@@ -283,7 +289,7 @@ export function UpdateSettings(settings: domain$0.StudioPreferences): $Cancellab
 
 export function UpdateStatus(): $CancellablePromise<updater$0.Status> {
     return $Call.ByID(545553629).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType25($result);
     });
 }
 
@@ -298,20 +304,23 @@ const $$createType2 = domain$0.AssistantResult.createFrom;
 const $$createType3 = domain$0.OpenRouterStatus.createFrom;
 const $$createType4 = domain$0.StudioPreferences.createFrom;
 const $$createType5 = domain$0.HybridFontFamily.createFrom;
-const $$createType6 = domain$0.FontAuditEntry.createFrom;
+const $$createType6 = domain$0.Overlay.createFrom;
 const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = domain$0.FontPreview.createFrom;
-const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = storage$0.DraftInfo.createFrom;
-const $$createType11 = $Create.Array($$createType10);
-const $$createType12 = domain$0.Signature.createFrom;
-const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = domain$0.AIModel.createFrom;
-const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = domain$0.SampleDescriptor.createFrom;
-const $$createType17 = $Create.Array($$createType16);
-const $$createType18 = domain$0.RetrievedGlyph.createFrom;
-const $$createType19 = $Create.Array($$createType18);
-const $$createType20 = domain$0.TextBlock.createFrom;
-const $$createType21 = $Create.Array($$createType20);
-const $$createType22 = updater$0.Status.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = domain$0.FontAuditEntry.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = domain$0.FontPreview.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = storage$0.DraftInfo.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = domain$0.Signature.createFrom;
+const $$createType16 = $Create.Array($$createType15);
+const $$createType17 = domain$0.AIModel.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = domain$0.SampleDescriptor.createFrom;
+const $$createType20 = $Create.Array($$createType19);
+const $$createType21 = domain$0.RetrievedGlyph.createFrom;
+const $$createType22 = $Create.Array($$createType21);
+const $$createType23 = domain$0.TextBlock.createFrom;
+const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = updater$0.Status.createFrom;

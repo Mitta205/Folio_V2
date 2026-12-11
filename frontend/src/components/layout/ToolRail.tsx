@@ -34,6 +34,11 @@ export function useToolGroups({ mode, tool, overlay, chooseEdit, chooseOverlay }
       edit('add', 'Add text', 'Tekst toevoegen', TypeOutline),
     ],
     note: mark('note', 'Sticky note', 'Plaknotitie', StickyNote),
+    direct: [
+      mark('eraser', 'Eraser', 'Gum', Eraser),
+      mark('image', 'Image', 'Afbeelding', Image, 'insert'),
+      mark('signature', 'Signature', 'Handtekening', Signature, 'insert'),
+    ],
     groups: [
       { id: 'mark', label: t('Markup tools', 'Markeergereedschap'), tools: [
         mark('highlight', 'Highlight', 'Markeren', Highlighter),
@@ -42,12 +47,10 @@ export function useToolGroups({ mode, tool, overlay, chooseEdit, chooseOverlay }
       ] },
       { id: 'draw', label: t('Drawing tools', 'Tekengereedschap'), tools: [
         mark('pen', 'Pen', 'Pen', Pen), mark('marker', 'Marker', 'Stift', Highlighter),
-        mark('pencil', 'Pencil', 'Potlood', Pencil), mark('eraser', 'Eraser', 'Gum', Eraser),
+        mark('pencil', 'Pencil', 'Potlood', Pencil),
         mark('freehand', 'Freehand', 'Vrij tekenen', PenLine, 'insert'),
       ] },
       { id: 'insert', label: t('Insert tools', 'Invoeggereedschap'), tools: [
-        mark('signature', 'Signature', 'Handtekening', Signature, 'insert'),
-        mark('image', 'Image', 'Afbeelding', Image, 'insert'),
         mark('rectangle', 'Rectangle', 'Rechthoek', Square, 'insert'),
         mark('rounded', 'Rounded rectangle', 'Afgeronde rechthoek', RectangleHorizontal, 'insert'),
         mark('ellipse', 'Ellipse', 'Ellips', Circle, 'insert'),
@@ -63,7 +66,7 @@ export function useToolGroups({ mode, tool, overlay, chooseEdit, chooseOverlay }
 type Tools = ReturnType<typeof useToolGroups>
 
 export function toolCommands(tools: Tools, disabled: boolean): MenuAction[] {
-  return [...tools.edit, tools.note, tools.selectObject, ...tools.groups.flatMap(group => group.tools)]
+  return [...tools.edit, tools.note, tools.selectObject, ...tools.direct, ...tools.groups.flatMap(group => group.tools)]
     .map(({ id, label, active, run }) => ({ id, label, checked: active, run, disabled }))
 }
 
@@ -93,6 +96,7 @@ export function ToolRail({ tools, disabled }: { tools: Tools; disabled: boolean 
     <div className="folio-tool-divider" />
     <ToolButton tool={tools.note} disabled={disabled} />
     {tools.groups.map(groupButton)}
+    {tools.direct.map(tool => <ToolButton key={tool.id} tool={tool} disabled={disabled} />)}
   </nav>
 }
 

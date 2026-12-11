@@ -18,13 +18,10 @@ func (p *exportCanvas) color(hex, operator string) {
 }
 
 func (p *exportCanvas) maskText(block domain.TextBlock) {
-	if !block.IsModified || (block.BackgroundMode == domain.BgNone && (!block.IsOriginal || block.Text != "")) {
+	if !block.IsModified {
 		return
 	}
 	ink := block.Background
-	if block.BackgroundMode == domain.BgCustom {
-		ink = block.BackgroundCustom
-	}
 	if ink == "" {
 		ink = "#FFFFFF"
 	}
@@ -39,9 +36,19 @@ func (p *exportCanvas) maskText(block domain.TextBlock) {
 			original = unionTextRect(original, r)
 		}
 	}
-	if needsDestinationMask(block, original) {
+	if block.Text != "" && (block.BackgroundMode == domain.BgCustom ||
+		block.BackgroundMode == domain.BgAuto && needsDestinationMask(block, original)) {
+		if block.BackgroundMode == domain.BgCustom {
+			p.color(block.BackgroundCustom, "rg")
+		}
 		r := block.Rect
 		p.write("%.6f %.6f %.6f %.6f re f\n", r.X, r.Y, r.W, r.H)
+	}
+	if block.Text != "" && block.BorderWidth > 0 {
+		r := block.Rect
+		width := min(block.BorderWidth, r.W, r.H)
+		p.color(block.BorderColor, "RG")
+		p.write("%.6f w %.6f %.6f %.6f %.6f re S\n", width, r.X+width/2, r.Y+width/2, r.W-width, r.H-width)
 	}
 	p.write("Q\n")
 }

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react'
 import { useTranslation } from '../../hooks/useSettings'
 import type { useTextWorkspace } from '../../hooks/useTextWorkspace'
 import type { useOverlayWorkspace } from '../../hooks/useOverlayWorkspace'
+import { isEmbeddedImage } from '../../hooks/useEmbeddedImages'
 import type { ToolMode } from '../../store/workspace'
 import type { EditTool } from '../canvas/TextBlockLayer'
 import { OverlayFormatPanel, imageKind } from '../inspector/OverlayFormatPanel'
@@ -33,6 +34,9 @@ export function ToolSettings({ mode, tool, activated, text, overlay, busy, insta
         onPreview={text.previewStyle} onColor={text.color} onPick={text.pickColor} />
     </fieldset>
   }
+  if (overlay.selected && isEmbeddedImage(overlay.selected)) return <p className="folio-format-summary">
+    {t('Embedded image', 'Ingesloten afbeelding')}
+  </p>
   if (!overlay.selected && (!activated || imageKind(overlay.tool))) return null
   return <OverlayFormatPanel {...overlay} busy={busy} preview={overlay.setPreview} change={overlay.changeStyle} />
 }

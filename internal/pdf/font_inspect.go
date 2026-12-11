@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"fmt"
@@ -20,11 +21,10 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
-var fontSubset = regexp.MustCompile(`^[A-Z]{6}\+`)
-var fontSuffix = regexp.MustCompile(`(?i)[-,_ ]?(identity-[hv]|winansi(?:encoding)?|macroman(?:encoding)?|unicode|bold[ -]?(italic|oblique)|semibold|demibold|extrabold|bold|italic|oblique|regular|roman|medium|light|black|psmt|mt)$`)
+var fontSuffix = regexp.MustCompile(`(?i)([-,_ ](?:blk|lt|med|bd|obl|ital)|[-,_ ]?(identity-[hv]|winansi(?:encoding)?|macroman(?:encoding)?|unicode|bold[ -]?(italic|oblique)|semibold|demibold|extrabold|bold|italic|oblique|regular|roman|medium|light|black|psmt|mt))$`)
 
 func fontFamily(name string) string {
-	name = fontSubset.ReplaceAllString(strings.TrimSpace(name), "")
+	name = stripFontSubset(name)
 	for range 4 {
 		if strings.EqualFold(name, "Times New Roman") {
 			return name
@@ -34,22 +34,21 @@ func fontFamily(name string) string {
 	return strings.Trim(strings.ReplaceAll(name, "_", " "), " -,")
 }
 
-func faceStyle(name string) domain.FontStyle {
-	name = strings.ToLower(name)
-	return styleOf(strings.Contains(name, "bold") || strings.Contains(name, "black"),
-		strings.Contains(name, "italic") || strings.Contains(name, "oblique"))
-}
-
 var big = binary.BigEndian
 
 func fontTables(data []byte) map[string][]byte {
+	return fontTablesAt(data, 0)
+}
+
+func fontTablesAt(data []byte, offset uint32) map[string][]byte {
 	tables := map[string][]byte{}
-	if len(data) < 12 {
+	if uint64(offset)+12 > uint64(len(data)) {
 		return tables
 	}
-	count := min(int(big.Uint16(data[4:])), (len(data)-12)/16)
+	directory := data[offset:]
+	count := min(int(big.Uint16(directory[4:])), (len(directory)-12)/16)
 	for i := range count {
-		row := data[12+i*16:][:16]
+		row := directory[12+i*16:][:16]
 		start, size := uint64(big.Uint32(row[8:])), uint64(big.Uint32(row[12:]))
 		if start+size <= uint64(len(data)) {
 			tables[string(row[:4])] = data[start : start+size]
@@ -105,14 +104,15 @@ func decodeFontName(platform, language uint16, data []byte) (string, int) {
 }
 
 type pdfFont struct {
-	doc      *model.Context
-	dict     types.Dict
-	cid      types.Dict
-	program  []byte
-	family   string
-	raw      string
-	style    domain.FontStyle
-	category string
+	doc        *model.Context
+	dict       types.Dict
+	cid        types.Dict
+	program    []byte
+	family     string
+	raw        string
+	postScript string
+	style      domain.FontStyle
+	category   string
 }
 
 type fontWalk struct {
@@ -238,8 +238,9 @@ func (f *pdfFont) inspectDescriptor(descriptor types.Dict) {
 	}
 	tables := fontTables(f.program)
 	names := fontNames(tables["name"])
+	f.postScript = stripFontSubset(cmp.Or(names[6], dictName(descriptor, "FontName")))
 	for _, candidate := range []string{names[16], names[1], fontFamily(names[4]), fontFamily(names[6])} {
-		if candidate != "" {
+		if candidate = stripFontSubset(candidate); candidate != "" {
 			f.family = candidate
 			break
 		}

@@ -1,8 +1,10 @@
 import { useTranslation } from '../../hooks/useSettings'
+import { useFramePreview } from '../../hooks/useFramePreview'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import { domain } from '../../services/bridge'
 import { textKey } from './FindReplaceBar'
+import { scaleRect, TextBoxDecoration } from './TextBoxDecoration'
 import type { FindMarks } from './FindReplaceBar'
 import '../../styles/text-layer.css'
 
@@ -10,7 +12,7 @@ export type EditTool = 'edit' | 'add' | 'select' | 'pan'
 export type TextAction = 'add' | 'duplicate' | 'edit' | 'style' | 'move' | 'resize' | 'rotate' | 'revert' | 'clear' | 'delete' | 'replace' | 'replace-all'
 type Point = { x: number; y: number }
 type Handle = 'left' | 'right' | 'corner'
-type Gesture = { start: Point; block?: domain.TextBlock; handle?: Handle }
+type Gesture = { start: Point; pointer: Point; block?: domain.TextBlock; handle?: Handle }
 type Props = {
   pageID: string
   blocks: domain.TextBlock[]
@@ -23,14 +25,11 @@ type Props = {
   colorPreview?: domain.TextBlock
   picking: boolean
   onSelect: (key: string) => void
-  onApply: (action: TextAction, blocks: domain.TextBlock[]) => void
+  onApply: (action: TextAction, blocks: domain.TextBlock[]) => Promise<void> | undefined
   newText: { block?: domain.TextBlock; change: (block: domain.TextBlock) => void; finish: () => void }
   onTextPlaced: () => void
   onPick: (point: Point, commit: boolean) => void
 }
-const scaleRect = (rect: domain.RectPt, zoom: number) => ({
-  left: rect.x * zoom, top: rect.y * zoom, width: rect.w * zoom, height: rect.h * zoom,
-})
 const isVertical = (block: domain.TextBlock) => block.angle % 180 !== 0
 const localWidth = (block: domain.TextBlock) => isVertical(block) ? block.rect.h : block.rect.w
 const localHeight = (block: domain.TextBlock) => isVertical(block) ? block.rect.w : block.rect.h
@@ -93,15 +92,6 @@ function createText(pageID: string, rect: domain.RectPt) {
   })
 }
 
-function masks(block: domain.TextBlock, base: domain.TextBlock | undefined) {
-  if (!block.isModified || (block.backgroundMode === 'none' && (!block.isOriginal || block.text))) return []
-  const original = block.originalLineRects ?? []
-  const source = original.map(rect => ({ x: rect.x - 1.5, y: rect.y - 1.5, w: rect.w + 3, h: rect.h + 3 }))
-  if (block.isOriginal && base && (block.rect.x !== base.rect.x || block.rect.y !== base.rect.y ||
-    block.angle !== base.angle || localWidth(block) > localWidth(base) + 0.1)) return [...source, block.rect]
-  return block.isOriginal ? source : [block.rect]
-}
-
 const angleTransform = (block: domain.TextBlock, zoom: number) => {
   const x = block.angle === 90 || block.angle === 180 ? block.rect.w * zoom : 0
   const y = block.angle === 270 || block.angle === 180 ? block.rect.h * zoom : 0
@@ -117,7 +107,8 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
   const skipClick = useRef(false)
   const pickAt = useRef(0)
   const [existingDraft, setExistingDraft] = useState<domain.TextBlock>()
-  const [dragged, setDragged] = useState<domain.TextBlock>()
+  const dragPreview = useFramePreview<domain.TextBlock>()
+  const dragged = dragPreview.value
   const [box, setBox] = useState<domain.RectPt>()
   const [laidOut, setLaidOut] = useState(blocks)
   const editable = tool === 'edit' || tool === 'select'
@@ -156,7 +147,12 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
   useLayoutEffect(() => {
     setLaidOut(blocks.map(block => block.isModified ? reflowBlock(block, localHeight(block)) : block))
   }, [blocks])
-  const reset = () => { gesture.current = null; setBox(undefined); setDragged(undefined) }
+  const reset = () => {
+    if (!gesture.current) return
+    gesture.current = null
+    setBox(undefined)
+    dragPreview.set()
+  }
   const startDrag = (event: PointerEvent, block?: domain.TextBlock, handle?: Handle) => {
     if (busy || picking || event.button !== 0 || event.target === input.current) return
     event.stopPropagation()
@@ -164,9 +160,13 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
     if (!block) event.preventDefault()
     skipClick.current = false
     event.currentTarget.setPointerCapture(event.pointerId)
+    gesture.current = { start: position(event), pointer: { x: event.clientX, y: event.clientY }, block, handle }
     if (block) onSelect(textKey(block))
-    gesture.current = { start: position(event), block, handle }
   }
+  const gesturePosition = (event: PointerEvent, current: Gesture) => ({
+    x: current.start.x + (event.clientX - current.pointer.x) / zoom,
+    y: current.start.y + (event.clientY - current.pointer.y) / zoom,
+  })
   const track = (event: PointerEvent) => {
     if (picking && performance.now() - pickAt.current > 100) {
       pickAt.current = performance.now()
@@ -174,22 +174,27 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
     }
     const current = gesture.current
     if (!current) return
-    const end = position(event)
+    const end = gesturePosition(event, current)
     if (Math.hypot(end.x - current.start.x, end.y - current.start.y) * zoom < 3 && !skipClick.current) return
     skipClick.current = true
     if (current.block) {
       const next = moveBlock(current, end)
-      setDragged(current.handle ? reflowBlock(next) : next)
+      dragPreview.schedule(current.handle ? reflowBlock(next) : next)
     } else setBox(bounds(current.start, end))
   }
   const endDrag = (event: PointerEvent) => {
     const current = gesture.current
     if (!current) return
-    const end = position(event)
-    reset()
+    const end = gesturePosition(event, current)
+    gesture.current = null
+    setBox(undefined)
     if (current.block) {
-      if (skipClick.current) onApply(current.handle ? 'resize' : 'move', [current.handle
-        ? reflowBlock(moveBlock(current, end)) : moveBlock(current, end)])
+      if (skipClick.current) {
+        const moved = moveBlock(current, end)
+        const next = current.handle ? reflowBlock(moved) : moved
+        dragPreview.set(next)
+        void Promise.resolve(onApply(current.handle ? 'resize' : 'move', [next])).finally(() => dragPreview.set())
+      } else dragPreview.set()
       return
     }
     const paper = layer.current!.getBoundingClientRect()
@@ -216,13 +221,11 @@ export function TextBlockLayer({ pageID, blocks, original, selected, zoom, tool,
     onPointerMove={track} onPointerUp={endDrag} onPointerCancel={reset} onLostPointerCapture={reset}
     onClick={event => { if (picking && !busy) onPick(position(event), true) }}>
     <div className="folio-text-masks" aria-hidden="true">
-      {visible.flatMap(item => {
+      {visible.map(item => {
         const block = actual(item)
-        if (!block.isModified) return []
+        if (!block.isModified) return null
         const base = original.find(candidate => candidate.id === block.id)
-        const fill = block.backgroundMode === 'custom' ? block.backgroundCustom : block.background || 'var(--color-paper)'
-        return masks(block, base).map((rect, i) => <span key={`${block.id}-${i}`}
-          style={{ ...scaleRect(domain.RectPt.createFrom(rect), zoom), background: fill }} />)
+        return <TextBoxDecoration key={block.id} block={block} base={base} zoom={zoom} editing={textKey(block) === key} />
       })}
     </div>
     {box && <div className="folio-text-box-preview" style={scaleRect(box, zoom)} />}

@@ -2,6 +2,7 @@ import { Image, Shapes, StickyNote, Type } from 'lucide-react'
 import { useTranslation } from '../../hooks/useSettings'
 import type { domain } from '../../services/bridge'
 import { textKey } from '../canvas/FindReplaceBar'
+import { isEmbeddedImage } from '../../hooks/useEmbeddedImages'
 
 type Props = {
   page: number
@@ -25,9 +26,10 @@ export function DocumentObjects({ page, text, overlays, selected, selectedOverla
       </button>
     })}
     {overlays.map(overlay => {
-      const Icon = overlay.kind === 'note' ? StickyNote : ['image', 'signature'].includes(overlay.kind) ? Image : Shapes
+      const embedded = isEmbeddedImage(overlay)
+      const Icon = overlay.kind === 'note' ? StickyNote : embedded || ['image', 'signature'].includes(overlay.kind) ? Image : Shapes
       return <button type="button" className="folio-object-row" key={overlay.id} aria-pressed={overlay.id === selectedOverlay}
-        onClick={() => onOverlay(overlay)}><Icon size={14} /><span>{overlay.text || overlay.kind}</span></button>
+        onClick={() => onOverlay(overlay)}><Icon size={14} /><span>{embedded ? t('Embedded image', 'Ingesloten afbeelding') : overlay.text || overlay.kind}</span></button>
     })}
   </section>
 }

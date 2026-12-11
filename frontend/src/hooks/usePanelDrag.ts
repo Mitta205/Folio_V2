@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Box, DockviewApi, DockviewGroupPanel, DockviewPanelApi } from 'dockview-react'
-import { assistantMinimumHeight, documentPanel, isPanelMinimized } from '../components/layout/panelLayout'
+import { detachPanel, documentPanel, isPanelMinimized, panelMinimum } from '../components/layout/panelLayout'
 import { preserveCanvasPosition } from './canvasPosition'
 
 type Side = 'left' | 'right' | 'top' | 'bottom'
@@ -49,8 +49,8 @@ function dropTarget(event: PointerEvent, root: DOMRect, drag: Drag, container: D
   }
 
   const floating = drag.panel.location.type === 'floating'
-  const width = Math.min(floating ? drag.panel.width : Math.max(245, Math.min(drag.panel.width, 340)), root.width)
-  const minimumHeight = drag.panel.id === 'assistant' ? assistantMinimumHeight : 200
+  const { minimumWidth, minimumHeight } = panelMinimum(drag.panel.id)
+  const width = Math.min(Math.max(minimumWidth, floating ? drag.panel.width : Math.min(drag.panel.width, 340)), root.width)
   const height = Math.min(Math.max(minimumHeight, floating ? drag.panel.height : Math.min(drag.panel.height, 400)), root.height)
   const leftGuides = [0, root.width - width], topGuides = [0, root.height - height]
   for (const peer of peers) {
@@ -95,7 +95,7 @@ export function usePanelDrag(root: { current: HTMLDivElement | null }) {
 
   const bind = (panel: DockviewPanelApi, container: DockviewApi) => ({
     onPointerDown: (event: PointerEvent<HTMLSpanElement>) => {
-      if (event.button !== 0 || !event.isPrimary) return
+      if (event.button !== 0 || !event.isPrimary || panel.location.type === 'popout') return
       event.currentTarget.setPointerCapture(event.pointerId)
       panel.setActive()
       drag.current = { panel, x: event.clientX, y: event.clientY,
@@ -113,7 +113,10 @@ export function usePanelDrag(root: { current: HTMLDivElement | null }) {
       cancel()
       if (!current?.active || !root.current) return
       const drop = dropTarget(event, root.current.getBoundingClientRect(), current, container)
-      if (!drop) return
+      if (!drop) {
+        void detachPanel(container, panel, event.screenX - current.grip, event.screenY - 15)
+        return
+      }
       const { side, group, box } = drop
       preserveCanvasPosition(root.current, () => {
         if (group && side) panel.moveTo({ group, position: side })

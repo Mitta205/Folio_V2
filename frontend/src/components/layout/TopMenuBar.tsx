@@ -68,13 +68,13 @@ export function TopMenuBar({ menus, title, busy, status, open, save, rename, exp
     </div>
     <div className="folio-action-row">
       <div className="folio-header-actions">
-        <Button variant="ghost" onClick={open} disabled={busy} aria-label={t('Open', 'Openen')}><FolderOpen /><span>{t('Open', 'Openen')}</span></Button>
-        <IconButton label={t('Save draft (Ctrl+S)', 'Concept opslaan (Ctrl+S)')} onClick={save} disabled={!title || busy}><Save /></IconButton>
-        <Button variant="ghost" onClick={forge} disabled={busy} aria-label="Font Forge" title="Font Forge"><TypeOutline /><span>Font Forge</span></Button>
+        <Button className="folio-header-button" variant="ghost" onClick={open} disabled={busy} aria-label={t('Open', 'Openen')}><FolderOpen /><span>{t('Open', 'Openen')}</span></Button>
+        <IconButton className="folio-header-button folio-header-icon" label={t('Save draft (Ctrl+S)', 'Concept opslaan (Ctrl+S)')} onClick={save} disabled={!title || busy}><Save /></IconButton>
+        <Button className="folio-header-button" variant="ghost" onClick={forge} disabled={busy} aria-label="Font Forge" title="Font Forge"><TypeOutline /><span>Font Forge</span></Button>
       </div>
       <div className="folio-header-settings">{toolSettings}</div>
       <div className="folio-header-actions">
-        <Button variant="ghost" onClick={assistant} aria-label={t('Assistant', 'Assistent')}><BotMessageSquare /><span>{t('Assistant', 'Assistent')}</span></Button>
+        <Button className="folio-header-button" variant="ghost" onClick={assistant} aria-label={t('Assistant', 'Assistent')}><BotMessageSquare /><span>{t('Assistant', 'Assistent')}</span></Button>
         <Button variant="primary" onClick={exportPDF} disabled={!title || busy} aria-label={t('Export PDF', 'PDF exporteren')}><Download /><span>{t('Export PDF', 'PDF exporteren')}</span></Button>
       </div>
     </div>

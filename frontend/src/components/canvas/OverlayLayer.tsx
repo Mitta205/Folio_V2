@@ -1,10 +1,12 @@
 import { useTranslation } from '../../hooks/useSettings'
+import { useFramePreview } from '../../hooks/useFramePreview'
 import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { domain } from '../../services/bridge'
 import { areaShape, imageKind, strokeKind } from '../inspector/OverlayFormatPanel'
 import type { OverlayStyle, OverlayTool } from '../inspector/OverlayFormatPanel'
 import { NoteFields } from '../panels/NotesPanel'
+import { isEmbeddedImage } from '../../hooks/useEmbeddedImages'
 
 export type OverlayAction = 'add' | 'style' | 'move' | 'resize' | 'note' | 'delete' | 'erase'
 export type AssetPlacement = { kind: 'signature' | 'image'; url: string; ratio: number }
@@ -15,7 +17,7 @@ type Props = {
   pageID: string; page: domain.PageDescriptor; zoom: number; overlays: domain.Overlay[]
   tool?: OverlayTool; style: OverlayStyle; radius: number; selected: string; preview?: domain.Overlay
   noteNumbers: ReadonlyMap<string, number>; author: string; placement?: AssetPlacement; busy: boolean
-  select: (id: string) => void; apply: (action: OverlayAction, updates?: domain.Overlay[], removed?: string[]) => void
+  select: (id: string) => void; apply: (action: OverlayAction, updates?: domain.Overlay[], removed?: string[]) => Promise<void> | undefined
   selectInserted: (id: string) => void
 }
 
@@ -73,8 +75,12 @@ function draft(g: Gesture, end: Point, shift: boolean, props: Props) {
     points, asset: props.placement?.url ?? '', text: '', author: kind === 'note' ? props.author : '', resolved: false })
 }
 
-function paint(item: domain.Overlay, number: number) {
+function paint(item: domain.Overlay, number: number, erasing = false) {
   const r = item.rect, points = item.points ?? []
+  if (isEmbeddedImage(item)) return <g data-overlay={item.id} data-kind={item.kind}>
+    <polygon fill={erasing ? 'var(--color-danger)' : 'transparent'} fillOpacity={erasing ? 0.3 : 1}
+      pointerEvents="all" points={points.map(p => `${p.x},${p.y}`).join(' ')} />
+  </g>
   const vertical = item.angle % 180 !== 0
   const w = vertical ? r.h : r.w, h = vertical ? r.w : r.h
   const x = r.x + (item.angle === 90 || item.angle === 180 ? r.w : 0)
@@ -146,7 +152,8 @@ export function OverlayLayer(props: Props) {
   const t = useTranslation()
   const { tool, page, zoom, overlays, noteNumbers, selected, busy, placement, radius, select, apply } = props
   const gesture = useRef<Gesture | undefined>(undefined)
-  const [live, setLive] = useState<domain.Overlay>()
+  const livePreview = useFramePreview<domain.Overlay>()
+  const live = livePreview.value
   const [cursor, setCursor] = useState<Point>()
   const [erased, setErased] = useState<Set<string>>(new Set())
   const items = overlays.map(o => live?.id === o.id ? live : props.preview?.id === o.id ? props.preview : o)
@@ -156,7 +163,12 @@ export function OverlayLayer(props: Props) {
     return point(Math.max(0, Math.min(page.widthPt, (event.clientX - r.left) / zoom)),
       Math.max(0, Math.min(page.heightPt, (event.clientY - r.top) / zoom)))
   }
-  const reset = () => { gesture.current = undefined; setLive(undefined); setErased(new Set()) }
+  const reset = () => {
+    if (!gesture.current) return
+    gesture.current = undefined
+    livePreview.set()
+    setErased(new Set())
+  }
   const down = (event: PointerEvent<SVGSVGElement>) => {
     if (!tool || busy || event.button !== 0 || !event.isPrimary) return
     const start = findPoint(event)
@@ -171,12 +183,14 @@ export function OverlayLayer(props: Props) {
     gesture.current = g
     event.currentTarget.setPointerCapture(event.pointerId)
     if (tool === 'eraser') eraserSweep(event.currentTarget, g, start, radius)
-    else if (!placement) setLive(draft(g, start, event.shiftKey, props))
+    else if (!placement && !g.item) livePreview.set(draft(g, start, event.shiftKey, props))
     setErased(new Set(g.erased))
   }
   const move = (event: PointerEvent<SVGSVGElement>, finish = false) => {
     if (!event.isPrimary) return
-    const end = findPoint(event), g = gesture.current
+    const g = gesture.current
+    if (!g && tool !== 'eraser') return
+    const end = findPoint(event)
     if (tool === 'eraser') setCursor(end)
     if (!g) return
     if (tool === 'eraser') {
@@ -187,13 +201,16 @@ export function OverlayLayer(props: Props) {
       const lastPoint = g.points[g.points.length - 1]
       if (strokeKind(g.tool) && distance(lastPoint, end) >= 0.3 && g.points.length < 32000) g.points.push(end)
       const next = draft(g, end, event.shiftKey, props)
-      if (!finish && !placement) setLive(next)
+      if (!finish && !placement) livePreview.schedule(next)
       else if (finish && (placement || g.tool === 'note' || strokeKind(g.tool) || distance(g.start, end) >= 2)) {
-        if (g.item) {
-          apply(g.corner ? 'resize' : 'move', [next])
-        } else {
+        if (!g.item) {
           next.id = [...crypto.getRandomValues(new Uint32Array(4))].map(word => word.toString(16).padStart(8, '0')).join('')
-          apply('add', [next])
+        }
+        gesture.current = undefined
+        livePreview.set(next)
+        const commit = apply(g.item ? g.corner ? 'resize' : 'move' : 'add', [next])
+        void Promise.resolve(commit).finally(() => livePreview.set())
+        if (!g.item) {
           if (placement || areaShape(g.tool) || g.tool === 'line' || g.tool === 'arrow' || g.tool === 'freehand') {
             props.selectInserted(next.id)
           } else if (g.tool === 'note') {
@@ -208,8 +225,9 @@ export function OverlayLayer(props: Props) {
   const selection = item && item.kind !== 'note' ? item.rect : undefined
   const viewBox = `0 0 ${page.widthPt} ${page.heightPt}`
   const draw = (o: domain.Overlay) => <g key={o.id} className={erased.has(o.id) ? 'folio-erase-hit' : undefined}>
-    {paint(o, noteNumbers.get(o.id) ?? 0)}</g>
-  const visible = live && !live.id ? [...items, live] : items
+    {paint(o, noteNumbers.get(o.id) ?? 0, erased.has(o.id))}</g>
+  const visible = (live && !items.some(o => o.id === live.id) ? [...items, live] : items)
+    .filter(o => !isEmbeddedImage(o) || erased.has(o.id))
   return <>
     {paintGroups(visible).map(group => <svg className="folio-overlay-paint" key={group.items[0].id} viewBox={viewBox}
       style={{ mixBlendMode: group.blend ? 'multiply' : undefined }} aria-hidden="true">
@@ -224,7 +242,7 @@ export function OverlayLayer(props: Props) {
       {item && selection && tool === 'select' && <g fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth={1 / zoom}>
         <rect x={selection.x} y={selection.y} width={selection.w} height={selection.h}
           fill="none" strokeDasharray={`${4 / zoom} ${2 / zoom}`} pointerEvents="none" />
-        {(imageKind(item.kind) ? ['nw', 'se'] : ['se']).map(handle => <rect key={handle} data-handle={handle}
+        {(isEmbeddedImage(item) ? [] : imageKind(item.kind) ? ['nw', 'se'] : ['se']).map(handle => <rect key={handle} data-handle={handle}
           x={selection.x + (handle === 'se' ? selection.w : 0) - 4 / zoom}
           y={selection.y + (handle === 'se' ? selection.h : 0) - 4 / zoom} width={8 / zoom} height={8 / zoom}
           style={{ cursor: 'nwse-resize' }} />)}

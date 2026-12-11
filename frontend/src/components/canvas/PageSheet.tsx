@@ -13,6 +13,7 @@ type Props = {
   zoom: number
   dpr: number
   cache: PagePreviewCache
+  images?: domain.Overlay[]
   children?: ReactNode
 }
 
@@ -32,7 +33,7 @@ async function preparePreview(url: string) {
 
 const dimension = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
-export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, children }: Props) {
+export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, images, children }: Props) {
   const t = useTranslation()
   const figure = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -43,6 +44,9 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, childr
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const pageNumber = page.index + 1
+  const revision = JSON.stringify(images ?? [])
+  const latestImages = useRef(images)
+  useLayoutEffect(() => { latestImages.current = images }, [images])
 
   useEffect(() => {
     const element = figure.current
@@ -66,7 +70,9 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, childr
       return
     }
 
-    const cached = cache.get(page.index)
+    const imageEdits = latestImages.current ?? []
+    const cacheKey = `${page.index}:${revision}`
+    const cached = cache.get(cacheKey)
     const current = nextRenderToken()
     token.current = current
     let pending = false
@@ -81,7 +87,7 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, childr
       setError('')
       try {
         pending = cached === undefined
-        const url = cached ?? await RenderPage(documentId, page.index, current, zoom, dpr)
+        const url = cached ?? await RenderPage(documentId, page.index, current, zoom, dpr, imageEdits)
         pending = false
         if (current !== token.current) return
         if (!url) {
@@ -96,7 +102,7 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, childr
         visibleCanvas.width = buffer.width
         visibleCanvas.height = buffer.height
         context.drawImage(buffer, 0, 0)
-        cache.set(page.index, url)
+        cache.set(cacheKey, url)
         setReady(true)
       } catch (reason) {
         if (current === token.current) fail(errorMessage(reason))
@@ -118,7 +124,7 @@ export function PageSheet({ documentId, page, viewport, zoom, dpr, cache, childr
         })
       }
     }
-  }, [cache, near, documentId, page.index, pageNumber, zoom, dpr, retry, t])
+  }, [cache, near, documentId, page.index, pageNumber, zoom, dpr, retry, revision, t])
 
   return (
     <figure className="page-sheet" ref={figure}>

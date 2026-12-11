@@ -51,10 +51,14 @@ tasks:
         const path = process.argv[1];
         const info = JSON.parse(fs.readFileSync(path, 'utf8'));
         const version = info.fixed.file_version;
-        info.fixed.product_version = version;
-        info.info['0409'].FileVersion = version;
-        fs.writeFileSync(path, JSON.stringify(info));"
-        "{{.ASSET_DIR}}/windows/info.json"
+        const fixed = version + '.0';
+        info.fixed.file_version = fixed;
+        info.fixed.product_version = fixed;
+        Object.assign(info.info['0409'], {FileVersion: version, InternalName: '{{.APP_NAME}}', OriginalFilename: '{{.APP_NAME}}.exe'});
+        fs.writeFileSync(path, JSON.stringify(info));
+        const manifest = process.argv[2];
+        fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace(/(<assemblyIdentity[^>]* version=\x22)[^\x22]+/, (_, prefix) => prefix + fixed));"
+        "{{.ASSET_DIR}}/windows/info.json" "{{.ASSET_DIR}}/windows/wails.exe.manifest"
       - wails3 generate syso -arch {{ARCH}} -icon build/windows/icon.ico -manifest "{{.ASSET_DIR}}/windows/wails.exe.manifest" -info "{{.ASSET_DIR}}/windows/info.json" -out "{{.RESOURCE}}"
       - task: build:native
         vars:
@@ -92,11 +96,18 @@ tasks:
   package:
     platforms: [windows]
     cmds:
+      - node -e "require('node:fs').rmSync('{{.BIN_DIR}}/{{.APP_NAME}}-{{ARCH}}-installer.exe', {force:true})"
       - task: build
+      - task: windows:installer
+
+  windows:installer:
+    platforms: [windows]
+    cmds:
       - node -e "require('node:fs').copyFileSync('build/windows/nsis/project.nsi', '{{.ASSET_DIR}}/windows/nsis/project.nsi')"
       - node -e "require('node:fs').copyFileSync('build/windows/icon.ico', '{{.ASSET_DIR}}/windows/icon.ico')"
       - wails3 generate webview2bootstrapper -dir "{{.ASSET_DIR}}/windows/nsis"
       - >-
         makensis '-DARG_WAILS_{{ARCH | upper}}_BINARY=..\..\..\{{.APP_NAME}}.exe'
+        '-DINSTALLER_FILENAME={{.APP_NAME}}-{{ARCH}}-installer.exe'
         '-DINSTALLER_OUTPUT=..\..\..\{{.APP_NAME}}-{{ARCH}}-installer.exe'
         "{{.ASSET_DIR}}/windows/nsis/project.nsi"

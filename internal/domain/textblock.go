@@ -20,6 +20,8 @@ const (
 
 type TextStyle struct {
 	Font          string  `json:"font"`
+	RawName       string  `json:"rawName,omitempty"`
+	DisplayName   string  `json:"displayName,omitempty"`
 	FontSize      float64 `json:"fontSize"`
 	Bold          bool    `json:"bold"`
 	Italic        bool    `json:"italic"`
@@ -45,6 +47,8 @@ type TextBlock struct {
 	Background        string      `json:"background"`
 	BackgroundMode    BgMatchMode `json:"backgroundMode"`
 	BackgroundCustom  string      `json:"backgroundCustom"`
+	BorderColor       string      `json:"borderColor,omitempty"`
+	BorderWidth       float64     `json:"borderWidth,omitempty"`
 }
 
 func CloneTextBlocks(blocks []TextBlock) []TextBlock {

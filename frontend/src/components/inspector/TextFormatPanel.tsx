@@ -8,10 +8,10 @@ import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ChevronDown, SlidersH
 import { IconButton } from '../ui/button'
 import { StudioSlider } from '../ui/slider'
 
-export type ColorTarget = 'ink' | 'background'
+export type ColorTarget = 'ink' | 'background' | 'border'
 type Props = {
   block: domain.TextBlock
-  originalFonts: string[]
+  originalFonts: domain.TextStyle[]
   installedFonts: string[]
   recommendedFonts: string[]
   recent: string[]
@@ -31,6 +31,7 @@ const alignments = [
 const limit = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 export function withTextColor(block: domain.TextBlock, target: ColorTarget, color: string) {
+  if (target === 'border') return domain.TextBlock.createFrom({ ...block, borderColor: color, isModified: true })
   return domain.TextBlock.createFrom(target === 'ink'
     ? { ...block, style: { ...block.style, ink: color }, isModified: true }
     : { ...block, backgroundMode: 'custom', backgroundCustom: color, isModified: true })
@@ -52,25 +53,56 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
   const colorPicker = (target: ColorTarget, value: string, label: string) => <ColorWheelPicker label={label}
     value={value} recent={recent} onPick={() => onPick(target)}
     onPreview={color => onPreview(withTextColor(block, target, color))} onChange={color => onColor(target, color)} />
-  const font = (name: string) => <option key={name}>{name}</option>
+  const font = (name: string) => <option key={name} value={name}>{name}</option>
   const standard = ['Helvetica', 'Times-Roman', 'Courier']
-  const originals = originalFonts.filter(name => !installedFonts.includes(name))
-  const recommended = recommendedFonts.filter(name => ![...originals, ...installedFonts, ...standard].includes(name))
+  const originals = originalFonts.filter(choice => !installedFonts.includes(choice.font))
+  const originalNames = new Set(originals.map(choice => choice.rawName || choice.font))
+  const current = originals.find(choice => choice.font === style.font && choice.rawName === style.rawName)
+    ?? originals.find(choice => choice.font === style.font)
+  const selected = current?.rawName || style.font
+  const recommended = recommendedFonts.filter(name => !originalNames.has(name) && ![...installedFonts, ...standard].includes(name))
 
   return <div className="folio-format-fields">
+    <div className="folio-text-box-format">
+      <label>{t('Fill', 'Vulling')}
+        <select value={block.backgroundMode} onChange={event => onChange(domain.TextBlock.createFrom({
+          ...block, backgroundMode: event.target.value, backgroundCustom: fill, isModified: true,
+        }))}>
+          <option value="none">{t('None', 'Geen')}</option><option value="auto">{t('Auto', 'Automatisch')}</option>
+          <option value="custom">{t('Color', 'Kleur')}</option>
+        </select>
+      </label>
+      {block.backgroundMode === 'custom' && colorPicker('background', fill, t('Fill color', 'Vulkleur'))}
+      <label>{t('Border', 'Rand')}
+        <input aria-label={t('Border width in points', 'Randdikte in punten')} type="number" min="0" max="24" step="0.25"
+          key={block.borderWidth} defaultValue={block.borderWidth ?? 0} onBlur={event => {
+            const input = event.currentTarget
+            if (!Number.isFinite(input.valueAsNumber)) input.value = input.defaultValue
+            else if (input.valueAsNumber !== (block.borderWidth ?? 0)) onChange(domain.TextBlock.createFrom({
+              ...block, borderWidth: limit(input.valueAsNumber, 0, 24), borderColor: block.borderColor || style.ink, isModified: true,
+            }))
+          }} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+      </label>
+      {!!block.borderWidth && colorPicker('border', block.borderColor || style.ink, t('Border color', 'Randkleur'))}
+    </div>
     <label className="folio-font-picker">
-      <select aria-label={t("Font", "Lettertype")} value={style.font} onChange={event => {
+      <select aria-label={t("Font", "Lettertype")} value={selected} onChange={event => {
         const name = event.target.value
+        const choice = originals.find(choice => (choice.rawName || choice.font) === name)
         if (recommended.includes(name)) prepareFontChoice(name)
-        onChange(updateStyle({ font: name }))
+        onChange(updateStyle({ font: choice?.font ?? name, rawName: choice?.rawName, displayName: choice?.displayName }))
       }}>
-        {originals.length > 0 && <optgroup label={t("Document Original", "Originele documentlettertypen")}>{originals.map(font)}</optgroup>}
+        {originals.length > 0 && <optgroup label={t("Document Original", "Originele documentlettertypen")}>
+          {originals.map(choice => <option key={choice.rawName || choice.font} value={choice.rawName || choice.font}>
+            {choice.displayName || choice.font}
+          </option>)}
+        </optgroup>}
         {recommended.length > 0 && <optgroup label={t("Recommended Similar", "Aanbevolen vergelijkbare lettertypen")}>{recommended.map(font)}</optgroup>}
         {installedFonts.length > 0 && <optgroup label={t("Installed Studio / Hybrid Fonts", "Geïnstalleerde Studio- en hybride lettertypen")}>{installedFonts.map(font)}</optgroup>}
         <optgroup label={t("Standard PDF Fonts", "Standaard PDF-lettertypen")}>
-          {standard.filter(name => ![...originals, ...installedFonts].includes(name)).map(font)}
+          {standard.filter(name => !originalNames.has(name) && !installedFonts.includes(name)).map(font)}
         </optgroup>
-        {![...originals, ...installedFonts, ...recommended, ...standard].includes(style.font) && font(style.font)}
+        {!originalNames.has(selected) && ![...installedFonts, ...recommended, ...standard].includes(selected) && font(selected)}
       </select>
     </label>
     <div className="folio-format-size">
@@ -107,19 +139,6 @@ export function TextFormatPanel({ block, originalFonts, installedFonts, recommen
                   preview={value => onPreview(updateStyle({ lineHeight: value }))} commit={value => onChange(updateStyle({ lineHeight: value }))} />
                 <FormatRange label={t("Letter spacing", "Tekenafstand")} min={-1} max={6} step={0.1} value={style.letterSpacing} unit=" pt"
                   preview={value => onPreview(updateStyle({ letterSpacing: value }))} commit={value => onChange(updateStyle({ letterSpacing: value }))} />
-              </Accordion.Content>
-            </Accordion.Item>
-            <Accordion.Item value="background">
-              <Accordion.Header><Accordion.Trigger>{t('Background mask', 'Achtergrondmasker')}<ChevronDown size={14} /></Accordion.Trigger></Accordion.Header>
-              <Accordion.Content className="folio-property-section">
-                <label>{t("Background Match", "Achtergrond aanpassen")}
-                  <select value={block.backgroundMode} onChange={event => onChange(domain.TextBlock.createFrom({
-                    ...block, backgroundMode: event.target.value, backgroundCustom: fill, isModified: true,
-                  }))}>
-                    <option value="auto">{t("Auto", "Automatisch")}</option><option value="none">{t("None", "Geen")}</option><option value="custom">{t("Custom", "Aangepast")}</option>
-                  </select>
-                </label>
-                {block.backgroundMode === 'custom' && colorPicker('background', fill, t('Fill color', 'Vulkleur'))}
               </Accordion.Content>
             </Accordion.Item>
             <Accordion.Item value="geometry">

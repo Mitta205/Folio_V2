@@ -8,7 +8,25 @@ import (
 
 	"Folio_V2/internal/domain"
 	"Folio_V2/internal/pdf/testutil"
+
+	"github.com/klippa-app/go-pdfium/responses"
 )
+
+func TestExtractedStylePreservesRawFontNameAndFormatsDisplay(t *testing.T) {
+	font := &responses.FontInformation{Name: "ABCDEF+InterstateLightCondensed"}
+	style := extractedStyle(font, 12)
+	if style.Font != "InterstateLightCondensed" || style.RawName != font.Name ||
+		style.DisplayName != "Interstate Light Condensed" {
+		t.Fatalf("extracted font: %+v", style)
+	}
+	if face := exportFaceFor(style); face.name != font.Name {
+		t.Fatalf("export lost the original PostScript name: %+v", face)
+	}
+	style.Font = "Helvetica"
+	if face := exportFaceFor(style); face.name != "Helvetica" {
+		t.Fatalf("export reused the previous PostScript name after substitution: %+v", face)
+	}
+}
 
 func TestClusterTextSeparatesColumnsAndBullets(t *testing.T) {
 	style := domain.TextStyle{Font: "Helvetica", FontSize: 10, LineHeight: 1.15, Alignment: "left"}

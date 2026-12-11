@@ -39,8 +39,13 @@ func (a *App) OpenSample(id string) (*domain.DocumentView, error) {
 	return a.openDocument(func() (*domain.StudioDocument, error) { return a.pdf.OpenSample(a.lifetime, id) })
 }
 
-func (a *App) RenderPage(id string, index, token int, zoom, dpr float64) (string, error) {
-	result, err := a.pdf.RenderPage(id, index, token, zoom, dpr)
+func (a *App) RenderPage(id string, index, token int, zoom, dpr float64, images []domain.Overlay) (string, error) {
+	for _, image := range images {
+		if image.Kind != domain.EmbeddedImage || !finiteOverlayNumber(image.Rect.X) || !finiteOverlayNumber(image.Rect.Y) {
+			return "", fmt.Errorf("invalid image preview request")
+		}
+	}
+	result, err := a.pdf.RenderPage(id, index, token, zoom, dpr, images...)
 	if errors.Is(err, context.Canceled) {
 		return "", nil
 	}

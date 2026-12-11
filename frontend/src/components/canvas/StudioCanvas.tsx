@@ -44,7 +44,7 @@ export function StudioCanvas({ workspace, zoom, overlay, text, preferences, mode
       <div className="folio-viewer" data-grid={preferences?.dotGrid} data-shadows={preferences?.paperShadows}
         data-rulers={rulers} data-dimensions={preferences?.dimensions} data-text-hover="true" onContextMenuCapture={newContext} {...pan}>
         <DocumentStage doc={document?.preview ?? null} documentId={document?.id} viewport={zoom.viewport} attachViewport={zoom.attachViewport}
-          zoom={zoom.zoom} busy={busy} onPageChange={onPage}
+          zoom={zoom.zoom} busy={busy} onPageChange={onPage} imageEdits={overlay.imageEdits} pageIDs={document?.pageIds}
           renderText={index => document && <>
             <TextBlockLayer key={mode === 'edit' ? 'text-edit' : 'text-view'} pageID={document.pageIds[index]} zoom={zoom.zoom}
               tool={mode === 'edit' ? tool : 'pan'} blocks={text.pages[index] ?? []} original={text.original?.[index] ?? []}

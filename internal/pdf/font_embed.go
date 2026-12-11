@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf16"
 
 	"Folio_V2/internal/domain"
@@ -23,8 +24,9 @@ type embeddedChar struct {
 }
 
 type embeddedFace struct {
-	ref   *types.IndirectRef
-	chars map[rune]embeddedChar
+	ref      *types.IndirectRef
+	chars    map[rune]embeddedChar
+	outlines map[rune]sfnt.Segments
 }
 
 func selectExportAsset(assets []domain.FontAsset, key exportFace) *domain.FontAsset {
@@ -266,18 +268,23 @@ func (face *embeddedFace) lines(text string, style domain.TextStyle, limit float
 }
 
 func prepareExportFonts(ctx context.Context, doc *model.Context, blocks []domain.TextBlock) (map[exportFace]*embeddedFace, error) {
-	load, ok := ctx.Value(fontLibraryKey{}).(func() ([]domain.FontAsset, error))
-	if !ok || len(blocks) == 0 {
+	if len(blocks) == 0 {
 		return nil, nil
 	}
-	assets, err := load()
-	if err != nil {
-		return nil, fmt.Errorf("load Studio fonts for PDF: %w", err)
+	var assets []domain.FontAsset
+	if load, ok := ctx.Value(fontLibraryKey{}).(func() ([]domain.FontAsset, error)); ok {
+		var err error
+		assets, err = load()
+		if err != nil {
+			return nil, fmt.Errorf("load Studio fonts for PDF: %w", err)
+		}
 	}
+	locals := sync.OnceValue(func() localFontIndex { return scanLocalFonts(ctx, localFontDirs()) })
 	type faceText struct {
-		key   exportFace
-		asset *domain.FontAsset
-		text  strings.Builder
+		key          exportFace
+		asset        *domain.FontAsset
+		documentFont bool
+		text         strings.Builder
 	}
 	byStyle := map[exportFace]*faceText{}
 	var ordered []*faceText
@@ -293,21 +300,32 @@ func prepareExportFonts(ctx context.Context, doc *model.Context, blocks []domain
 		if !seen {
 			face = &faceText{key: key, asset: selectExportAsset(assets, key)}
 			byStyle[key] = face
-			if face.asset != nil {
-				ordered = append(ordered, face)
-			}
+			ordered = append(ordered, face)
 		}
-		if face.asset != nil {
-			face.text.WriteString(block.Text)
-		}
+		face.documentFont = face.documentFont || block.IsOriginal ||
+			(block.Style.RawName != "" && stripFontSubset(block.Style.RawName) == block.Style.Font)
+		face.text.WriteString(block.Text)
 	}
 	faces := make(map[exportFace]*embeddedFace, len(ordered))
 	for _, pending := range ordered {
-		face, err := embedStudioFont(ctx, doc, *pending.asset, pending.text.String())
+		var face *embeddedFace
+		var err error
+		switch {
+		case pending.asset != nil:
+			face, err = embedStudioFont(ctx, doc, *pending.asset, pending.text.String())
+		case pending.documentFont && shouldResolveLocal(pending.key.name):
+			local := locals().match(pending.key.name)
+			if local == nil {
+				continue
+			}
+			face, err = local.export(ctx, doc, pending.text.String())
+		default:
+			continue
+		}
 		if err != nil {
-			return nil, fmt.Errorf("embed Studio font %s: %w", pending.asset.Family, err)
+			return nil, fmt.Errorf("export font %s: %w", stripFontSubset(pending.key.name), err)
 		}
 		faces[pending.key] = face
 	}
-	return faces, nil
+	return faces, ctx.Err()
 }

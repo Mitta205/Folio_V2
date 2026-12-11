@@ -46,7 +46,7 @@ export function studioPanels({ center, assistant, workspace, overlay, fonts, tex
     history: document ? <HistoryPanel key={document.id} history={document.history} busy={busy}
       undo={workspace.undo} redo={workspace.redo} goTo={workspace.goTo} /> : <NoDocument />,
     objects: document ? <DocumentObjects page={page} text={text.pages[page - 1] ?? []} selected={text.selection}
-      selectedOverlay={overlay.selected?.id} overlays={(document.overlays ?? []).filter(item => item.pageId === document.pageIds[page - 1])}
+      selectedOverlay={overlay.selected?.id} overlays={overlay.byPage.get(document.pageIds[page - 1]) ?? []}
       onText={focusText} onOverlay={openOverlay} /> : <NoDocument />,
   }
 }

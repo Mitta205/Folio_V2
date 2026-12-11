@@ -12,14 +12,20 @@ const (
 func (s FontStyle) Bold() bool   { return s == FontBold || s == FontBoldItalic }
 func (s FontStyle) Italic() bool { return s == FontItalic || s == FontBoldItalic }
 
+type LocalFontMatch struct {
+	Names []string  `json:"names"`
+	Style FontStyle `json:"style"`
+}
+
 type FontAuditEntry struct {
-	Family   string   `json:"family"`
-	Names    []string `json:"names"`
-	Embedded bool     `json:"embedded"`
-	Blocks   int      `json:"blocks"`
-	Category string   `json:"category"`
-	Status   string   `json:"status"`
-	Similar  []string `json:"similar"`
+	Family     string                    `json:"family"`
+	Names      []string                  `json:"names"`
+	Embedded   bool                      `json:"embedded"`
+	Blocks     int                       `json:"blocks"`
+	Category   string                    `json:"category"`
+	Status     string                    `json:"status"`
+	Similar    []string                  `json:"similar"`
+	LocalFonts map[string]LocalFontMatch `json:"localFonts,omitempty"`
 }
 
 type StudioFont struct {

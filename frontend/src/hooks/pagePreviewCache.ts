@@ -2,10 +2,10 @@ const maxPages = 8
 const maxCharacters = 24 * 1024 * 1024
 
 export class PagePreviewCache {
-  private readonly pages = new Map<number, string>()
+  private readonly pages = new Map<string, string>()
   private characters = 0
 
-  get(index: number) {
+  get(index: string) {
     const url = this.pages.get(index)
     if (url !== undefined) {
       this.pages.delete(index)
@@ -14,7 +14,7 @@ export class PagePreviewCache {
     return url
   }
 
-  set(index: number, url: string) {
+  set(index: string, url: string) {
     if (url.length > maxCharacters) return
     this.characters -= this.pages.get(index)?.length ?? 0
     this.pages.delete(index)

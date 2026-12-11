@@ -42,14 +42,31 @@ export function useStudioFonts(preview: string | undefined, report: (reason: unk
   useEffect(() => {
     if (!preview) return
     let active = true
+    const registered: FontFace[] = []
     void FontAudit(preview).then(entries => {
       if (!active) return
-      for (const entry of entries ?? []) if (entry.status === 'Web') loadWebFont(entry.family)
+      for (const entry of entries ?? []) {
+        if (entry.status === 'Web') loadWebFont(entry.family)
+        if (entry.status !== 'Local') continue
+        for (const [alias, match] of Object.entries(entry.localFonts ?? {})) {
+          if (!match) continue
+          const sources = match.names.map(name => `local(${JSON.stringify(name)})`).join(', ')
+          const face = new FontFace(alias, sources, {
+            weight: match.style.includes('Bold') ? '700' : '400',
+            style: match.style.includes('Italic') ? 'italic' : 'normal',
+          })
+          document.fonts.add(face)
+          registered.push(face)
+        }
+      }
       setAudit({ preview, entries: entries ?? [] })
     }).catch(reason => {
       if (active) { setAudit({ preview, entries: [] }); report(reason) }
     })
-    return () => { active = false }
+    return () => {
+      active = false
+      for (const face of registered) document.fonts.delete(face)
+    }
   }, [preview, report, revision])
   useEffect(() => {
     const registered: FontFace[] = []

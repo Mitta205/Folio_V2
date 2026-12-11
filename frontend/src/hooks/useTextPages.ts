@@ -3,11 +3,11 @@ import { errorMessage, TextPage } from '../services/bridge'
 import type { domain } from '../services/bridge'
 import { textKey } from '../components/canvas/FindReplaceBar'
 
-export function useTextPages(document: domain.DocumentView | null, report: (reason: unknown) => void, busy: boolean) {
+export function useTextPages(document: domain.DocumentView | null, report: (reason: unknown) => void) {
   const [reading, setReading] = useState<{ id: string; pages: domain.TextBlock[][]; failed: boolean }>({ id: '', pages: [], failed: false })
   const id = document?.id, preview = document?.preview.id, count = document?.pageIds.length ?? 0
   useEffect(() => {
-    if (!id || !preview || busy) return
+    if (!id || !preview) return
     let active = true
     void (async () => {
       const pages: domain.TextBlock[][] = []
@@ -25,7 +25,7 @@ export function useTextPages(document: domain.DocumentView | null, report: (reas
       }
     })()
     return () => { active = false }
-  }, [busy, count, id, preview, report])
+  }, [count, id, preview, report])
   const original = reading.id === preview ? reading.pages : undefined
   const pages = useMemo(() => {
     const edits = new Map((document?.textEdits ?? []).map(block => [textKey(block), block]))

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Command } from 'cmdk'
 import { Popover } from 'radix-ui'
 import { ChevronDown } from 'lucide-react'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useTranslation } from '../../hooks/useSettings'
 import { ConnectOpenRouter, DisconnectOpenRouter, OpenRouterModels, OpenRouterStatus, errorMessage, type domain } from '../../services/bridge'
 import { Button } from '../ui/button'
+import { PortalTarget } from '../ui/portalTarget'
 
 export function useOpenRouter(visible = true) {
   const t = useTranslation()
@@ -77,6 +78,7 @@ export function AIModelPicker({ value, label, recommended, disabled, onChange }:
   recommended?: Pick<domain.AIModel, 'id' | 'name'>
 }) {
   const t = useTranslation()
+  const portal = useContext(PortalTarget)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
@@ -109,7 +111,7 @@ export function AIModelPicker({ value, label, recommended, disabled, onChange }:
     <Popover.Trigger asChild><Button disabled={disabled} size="compact" className="folio-model-trigger" aria-label={`${label}: ${title}`}>
       <span>{title}</span><ChevronDown />
     </Button></Popover.Trigger>
-    <Popover.Portal>
+    <Popover.Portal container={portal}>
       <Popover.Content className="folio-popover folio-model-popover" sideOffset={5} align="end">
         <Command shouldFilter={false} loop label={label}>
           <Command.Input value={query} onValueChange={setQuery} autoFocus maxLength={225}

@@ -9,6 +9,7 @@ import { readPlacementImage } from '../components/modals/SignatureModal'
 import { numberNotes } from '../components/panels/NotesPanel'
 import type { RunDocument } from './useDocument'
 import { useWorkspace } from '../store/workspace'
+import { isEmbeddedImage, useEmbeddedImages } from './useEmbeddedImages'
 
 export function useOverlayWorkspace(document: domain.DocumentView | null, run: RunDocument,
   report: (reason: unknown) => void, busy: boolean, reviewer: string) {
@@ -25,9 +26,10 @@ export function useOverlayWorkspace(document: domain.DocumentView | null, run: R
   const imageInput = useRef<HTMLInputElement>(null)
   const fileRequest = useRef(0)
   const id = document?.id, previewID = document?.preview.id
-  const overlays = useMemo(() => document?.overlays ?? [], [document?.overlays])
+  const images = useEmbeddedImages(document, report)
+  const overlays = useMemo(() => (document?.overlays ?? []).filter(item => !isEmbeddedImage(item)), [document?.overlays])
   const { byPage, notes, noteNumbers } = useMemo(() => {
-    const byPage = new Map<string, domain.Overlay[]>()
+    const byPage = new Map([...images.visible].map(([id, items]) => [id, [...items]]))
     for (const overlay of overlays) {
       const entries = byPage.get(overlay.pageId)
       if (entries) entries.push(overlay)
@@ -35,8 +37,8 @@ export function useOverlayWorkspace(document: domain.DocumentView | null, run: R
     }
     const notes = numberNotes(overlays, document?.pageIds ?? [])
     return { byPage, notes, noteNumbers: new Map(notes.map(({ overlay, number }) => [overlay.id, number])) }
-  }, [document?.pageIds, overlays])
-  const selected = overlays.find(overlay => overlay.id === selectedID)
+  }, [document?.pageIds, overlays, images.visible])
+  const selected = [...byPage.values()].flat().find(overlay => overlay.id === selectedID)
   const style = styles[tool] ?? defaultOverlayStyle(tool)
 
   const cancelPlacement = () => {
@@ -66,7 +68,7 @@ export function useOverlayWorkspace(document: domain.DocumentView | null, run: R
 
   const apply = (action: OverlayAction, updates: domain.Overlay[] = [], removed: string[] = []) => {
     setPreview(undefined)
-    if (id && previewID) void run(() => ApplyOverlays(id, previewID, action, updates, removed))
+    if (id && previewID) return run(() => ApplyOverlays(id, previewID, action, updates, removed))
   }
   const remove = () => {
     if (!selected || busy) return false
@@ -120,7 +122,8 @@ export function useOverlayWorkspace(document: domain.DocumentView | null, run: R
       setPlacement({ kind: 'signature', url: signature.image, ratio: signature.aspectRatio })
       setTool('signature')
     },
-    reset, placement, notes, exportPDF, cancel: () => { cancelPlacement(); setTool('select') },
+    reset, placement, notes, exportPDF, byPage, imageEdits: images.edits,
+    cancel: () => { cancelPlacement(); setTool('select') },
     imagePicker: <input ref={imageInput} type="file" accept=".png,.jpg,.jpeg,.webp" hidden aria-label="Insert image"
       onChange={event => {
         const file = event.target.files?.[0]

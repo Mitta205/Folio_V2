@@ -1,5 +1,9 @@
 .folio-format { color: var(--color-ink); background: var(--color-surface); border: 0; min-width: 0; padding: 0; margin: 0; }
 .folio-format-fields { display: flex; align-items: center; gap: 6px; }
+.folio-text-box-format, .folio-format .folio-text-box-format label { display: flex; align-items: center; gap: 5px; }
+.folio-text-box-format { padding-inline-end: 6px; border-inline-end: 1px solid var(--color-border-hairline); }
+.folio-text-box-format input[type="number"] { width: 52px; }
+.folio-text-box-format select { width: auto; }
 .folio-color-body { display: grid; gap: 12px; }
 .folio-format label, .folio-color-body label { display: block; min-width: 0; color: var(--color-ink-secondary); }
 .folio-format output { font: 11px var(--font-mono); }

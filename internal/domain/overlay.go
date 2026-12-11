@@ -5,6 +5,8 @@ import (
 	"slices"
 )
 
+const EmbeddedImage = "embedded-image"
+
 type PointPt struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
@@ -13,21 +15,25 @@ type PointPt struct {
 // Overlay geometry is relative to the displayed page. Angle rotates rectangular
 // objects within Rect, while freehand paths and lines use absolute page points.
 type Overlay struct {
-	ID       string    `json:"id"`
-	PageID   string    `json:"pageId"`
-	Kind     string    `json:"kind"`
-	Rect     RectPt    `json:"rect"`
-	Angle    int       `json:"angle"`
-	Points   []PointPt `json:"points"`
-	Color    string    `json:"color"`
-	Fill     string    `json:"fill"`
-	Width    float64   `json:"width"`
-	Opacity  float64   `json:"opacity"`
-	Text     string    `json:"text"`
-	Author   string    `json:"author"`
-	Resolved bool      `json:"resolved"`
-	Asset    string    `json:"asset"`
+	ID           string    `json:"id"`
+	PageID       string    `json:"pageId"`
+	Kind         string    `json:"kind"`
+	Rect         RectPt    `json:"rect"`
+	Angle        int       `json:"angle"`
+	Points       []PointPt `json:"points"`
+	Color        string    `json:"color"`
+	Fill         string    `json:"fill"`
+	Width        float64   `json:"width"`
+	Opacity      float64   `json:"opacity"`
+	Text         string    `json:"text"`
+	Author       string    `json:"author"`
+	Resolved     bool      `json:"resolved"`
+	Asset        string    `json:"asset"`
+	SourceObject string    `json:"sourceObject,omitempty"`
+	Hidden       bool      `json:"hidden,omitempty"`
 }
+
+func EmbeddedImageID(pageID, object string) string { return pageID + "/image/" + object }
 
 type Signature struct {
 	ID          string  `json:"id"`
@@ -77,6 +83,9 @@ func RemapOverlays(state DocumentState, next []PageRef, sizes []PageDescriptor, 
 		if overlay.PageID == duplicate && copyID != "" {
 			overlay.ID = rand.Text()
 			overlay.PageID = copyID
+			if overlay.Kind == EmbeddedImage {
+				overlay.ID = EmbeddedImageID(copyID, overlay.SourceObject)
+			}
 			overlay.Points = slices.Clone(overlay.Points)
 			result = append(result, overlay)
 		}

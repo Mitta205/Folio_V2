@@ -14,11 +14,13 @@ import (
 )
 
 type documentSession struct {
-	state   domain.DocumentState
-	preview *domain.StudioDocument
-	sources map[string][]byte
-	history *history.Manager
-	dirty   bool
+	state        domain.DocumentState
+	preview      *domain.StudioDocument
+	sources      map[string][]byte
+	history      *history.Manager
+	dirty        bool
+	imagePreview string
+	images       [][]domain.Overlay
 }
 
 func (d *documentSession) view() *domain.DocumentView {

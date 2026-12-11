@@ -215,7 +215,7 @@ func validTextBlock(block domain.TextBlock) bool {
 		return false
 	}
 	s, r := block.Style, block.Rect
-	for _, n := range []float64{r.X, r.Y, r.W, r.H, s.FontSize, s.LineHeight, s.LetterSpacing, s.OpticalStroke} {
+	for _, n := range []float64{r.X, r.Y, r.W, r.H, s.FontSize, s.LineHeight, s.LetterSpacing, s.OpticalStroke, block.BorderWidth} {
 		if math.IsNaN(n) || math.IsInf(n, 0) {
 			return false
 		}
@@ -230,7 +230,9 @@ func validTextBlock(block domain.TextBlock) bool {
 	if block.BackgroundMode != domain.BgAuto && block.BackgroundMode != domain.BgNone && block.BackgroundMode != domain.BgCustom {
 		return false
 	}
-	return validTextColor(s.Ink) && (block.BackgroundMode != domain.BgCustom || validTextColor(block.BackgroundCustom))
+	return validTextColor(s.Ink) && (block.BackgroundMode != domain.BgCustom || validTextColor(block.BackgroundCustom)) &&
+		block.BorderWidth >= 0 && block.BorderWidth <= 24 &&
+		(block.BorderWidth == 0 && block.BorderColor == "" || validTextColor(block.BorderColor))
 }
 
 func validTextColor(value string) bool {
@@ -269,6 +271,13 @@ func (a *App) ApplyOverlays(id, preview, action string, updates []domain.Overlay
 	state := session.state
 	state.Overlays = domain.CloneOverlays(state.Overlays)
 	for _, overlay := range updates {
+		if overlay.Kind == domain.EmbeddedImage {
+			state.Overlays, err = session.moveImage(state.Overlays, overlay, action)
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if !slices.ContainsFunc(state.Pages, func(page domain.PageRef) bool { return page.ID == overlay.PageID }) || !validOverlay(overlay) {
 			return nil, fmt.Errorf("invalid annotation or page")
 		}
@@ -281,7 +290,7 @@ func (a *App) ApplyOverlays(id, preview, action string, updates []domain.Overlay
 			return nil, fmt.Errorf("the annotation is no longer available")
 		}
 	}
-	state.Overlays = slices.DeleteFunc(state.Overlays, func(overlay domain.Overlay) bool { return slices.Contains(removed, overlay.ID) })
+	state.Overlays = session.removeObjects(state.Overlays, removed)
 	if reflect.DeepEqual(state.Overlays, session.state.Overlays) {
 		return session.view(), nil
 	}

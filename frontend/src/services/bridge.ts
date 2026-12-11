@@ -4,7 +4,7 @@ import '../../bindings/events'
 export {
   ApplyAssistantEdits, ApplyOverlays, ApplyText, AskAssistant, BeginGlyphSynthesis, CancelRender, ChoosePDF,
   ConnectOpenRouter, CopyText, DefaultPreferences, DeleteDraft, DeleteSignature, DeriveRegularFont, DisconnectOpenRouter,
-  DownloadHybridFont, DownloadStudioFont, ExportFinalPDF, ExtractFontGlyphs, ExtractPages, FontAudit,
+  DownloadHybridFont, DownloadStudioFont, EmbeddedImages, ExportFinalPDF, ExtractFontGlyphs, ExtractPages, FontAudit,
   FontCharacters, FontLibrary, GoToHistory, InstallUpdate, ListDrafts, ListSignatures, LoadSettings, MergePDF,
   OpenDraft, OpenFontDemo, OpenPDF, OpenRouterModels, OpenRouterStatus, OpenSample, PageAction, PickTextColor,
   PreviewHybridFont, RemoveStudioFont, RenameDocument, RenderPage, RenderThumbnail, ReopenFontFamily,

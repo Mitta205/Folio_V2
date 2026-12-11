@@ -161,7 +161,7 @@ func (s *Service) CancelRender(id string, index, token int) {
 	src.jobs[index] = renderJob{token: token}
 }
 
-func (s *Service) RenderPage(id string, index, token int, zoom, dpr float64) (string, error) {
+func (s *Service) RenderPage(id string, index, token int, zoom, dpr float64, overlays ...domain.Overlay) (string, error) {
 	src := s.sources.get(id)
 	if src == nil {
 		return "", context.Canceled
@@ -179,7 +179,15 @@ func (s *Service) RenderPage(id string, index, token int, zoom, dpr float64) (st
 	defer cancel()
 
 	width, height := previewSize(src.document.Pages[index], zoom, dpr)
-	data, err := s.renderer.Render(ctx, bytes.NewReader(src.data), index, width, height)
+	source := src.data
+	if moves := overlayImages(overlays); len(moves) != 0 {
+		var err error
+		source, err = imagePreviewPDF(ctx, source, index, moves)
+		if err != nil {
+			return "", err
+		}
+	}
+	data, err := s.renderer.Render(ctx, bytes.NewReader(source), index, width, height)
 	if err != nil {
 		return "", fmt.Errorf("render page %d: %w", index+1, err)
 	}

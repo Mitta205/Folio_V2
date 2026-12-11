@@ -12,7 +12,7 @@ import { useAssistantThread } from '../store/assistant'
 export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode: ToolMode, viewport: RefObject<HTMLElement | null>) {
   const { document, run, report, busy } = workspace
   const preview = document?.preview
-  const text = useTextPages(document, report, busy)
+  const text = useTextPages(document, report)
   const [selection, select] = useState('')
   const [find, setFind] = useState(0)
   const [marks, setMarks] = useState<FindMarks>({ keys: new Set() })
@@ -26,7 +26,7 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
   const pickRequest = useRef(0)
   const pickCommit = useRef(false)
   const selected = text.pages.flat().find(block => textKey(block) === selection)
-  const fonts = useMemo(() => [...new Set(text.original?.flat().map(block => block.style.font))], [text.original])
+  const fonts = useMemo(() => [...new Map(text.original?.flat().map(({ style }) => [style.rawName || style.font, style])).values()], [text.original])
 
   const cancelPick = () => {
     ++pickRequest.current
@@ -47,7 +47,7 @@ export function useTextWorkspace(workspace: ReturnType<typeof useDocument>, mode
   const previewId = preview?.id
   const apply = useCallback((action: TextAction, blocks: domain.TextBlock[]) => {
     setTextPreview(undefined)
-    if (documentId && previewId) void run(() => ApplyText(documentId, previewId, action, blocks))
+    if (documentId && previewId) return run(() => ApplyText(documentId, previewId, action, blocks))
   }, [documentId, previewId, run])
   const commitNewText = useCallback((block: domain.TextBlock) => apply('add', [reflowBlock(block)]), [apply])
   const newText = useNewTextDraft(documentId, !!picker, commitNewText)

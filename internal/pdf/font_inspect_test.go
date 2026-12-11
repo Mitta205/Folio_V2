@@ -13,6 +13,9 @@ import (
 )
 
 func TestEC27FontNamesAndSFNTRecords(t *testing.T) {
+	if got := stripFontSubset("IMVDDN+InterstateLightCondensed"); got != "InterstateLightCondensed" {
+		t.Fatalf("subset font name is %q", got)
+	}
 	for _, name := range []string{"ABCDEF+MeridianBrand-BoldItalic-Identity-H", "ABCDEF+MeridianBrand-Regular-WinAnsi"} {
 		if got := fontFamily(name); got != "MeridianBrand" {
 			t.Fatalf("family of %q is %q", name, got)

@@ -16,6 +16,8 @@ type Props = {
   busy: boolean
   onPageChange: (page: number) => void
   renderText: (index: number) => ReactNode
+  pageIDs?: string[]
+  imageEdits: ReadonlyMap<string, domain.Overlay[]>
 }
 
 function visiblePage(pages: HTMLCollection, center: number) {
@@ -29,7 +31,7 @@ function visiblePage(pages: HTMLCollection, center: number) {
   return first + 1
 }
 
-export function DocumentStage({ doc, documentId, viewport, attachViewport, zoom, busy, onPageChange, renderText }: Props) {
+export function DocumentStage({ doc, documentId, viewport, attachViewport, zoom, busy, onPageChange, renderText, imageEdits, pageIDs }: Props) {
   const t = useTranslation()
   const pages = useRef<HTMLDivElement>(null)
   const dpr = useDeviceScale()
@@ -70,6 +72,7 @@ export function DocumentStage({ doc, documentId, viewport, attachViewport, zoom,
         <div className="page-stack" ref={pages}>
           {doc.pages.map((page) => (
             <PageSheet key={`${doc.id}:${page.index}`} documentId={doc.id} page={page}
+              images={imageEdits.get(pageIDs?.[page.index] ?? '')}
               viewport={viewport} zoom={zoom} dpr={dpr} cache={cache}>{renderText(page.index)}</PageSheet>
           ))}
         </div>

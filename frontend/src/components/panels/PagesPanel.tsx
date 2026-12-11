@@ -1,5 +1,5 @@
 import { useTranslation } from '../../hooks/useSettings'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { errorMessage, RenderThumbnail } from '../../services/bridge'
 import { toast } from 'sonner'
 import type { domain } from '../../services/bridge'
@@ -7,6 +7,7 @@ import type { PageOperation } from '../../hooks/useDocument'
 import { ContextMenu, DropdownMenu } from 'radix-ui'
 import { Ellipsis } from 'lucide-react'
 import { IconButton } from '../ui/button'
+import { PortalTarget } from '../ui/portalTarget'
 
 export type PageControls = {
   document: domain.DocumentView
@@ -26,6 +27,7 @@ const pageDragType = 'application/x-folio-page'
 
 function PageThumbnail({ preview, index }: { preview: string; index: number }) {
   const t = useTranslation()
+  const portal = useContext(PortalTarget)
   const ref = useRef<HTMLDivElement>(null)
   const [result, setResult] = useState<{ key: string; url: string }>()
   const key = `${preview}:${index}`
@@ -34,7 +36,8 @@ function PageThumbnail({ preview, index }: { preview: string; index: number }) {
     const element = ref.current
     if (!element) return
     let active = true
-    const observer = new IntersectionObserver(([entry]) => {
+    const Observer = (element.ownerDocument.defaultView as (Window & typeof globalThis) | null)?.IntersectionObserver ?? IntersectionObserver
+    const observer = new Observer(([entry]) => {
       if (!entry.isIntersecting) return
       observer.disconnect()
       void RenderThumbnail(preview, index).then(
@@ -53,7 +56,7 @@ function PageThumbnail({ preview, index }: { preview: string; index: number }) {
       active = false
       observer.disconnect()
     }
-  }, [index, key, preview, t])
+  }, [index, key, preview, t, portal])
 
   return (
     <div className="folio-page-thumbnail" ref={ref}>
@@ -66,6 +69,7 @@ function PageThumbnail({ preview, index }: { preview: string; index: number }) {
 
 export function PageCard({ document, busy, edit, show, index, current, selected, toggle }: CardProps) {
   const t = useTranslation()
+  const portal = useContext(PortalTarget)
   const id = document.pageIds[index]
   const [dropTarget, setDropTarget] = useState(false)
   const pageNumber = index + 1
@@ -121,7 +125,7 @@ export function PageCard({ document, busy, edit, show, index, current, selected,
             {toggle && <button className="control" disabled={busy} onClick={() => show(index)}>{t('Edit page', 'Pagina bewerken')}</button>}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild><IconButton disabled={busy} label={t('Page options ', 'Paginaopties ') + pageNumber}><Ellipsis /></IconButton></DropdownMenu.Trigger>
-              <DropdownMenu.Portal><DropdownMenu.Content className="folio-menu" align="end" sideOffset={4}>
+              <DropdownMenu.Portal container={portal}><DropdownMenu.Content className="folio-menu" align="end" sideOffset={4}>
                 {actions.map(action => <DropdownMenu.Item key={action.id} className="folio-menu-item"
                   disabled={action.disabled} onSelect={() => edit(action.id, [id])}>{action.label}</DropdownMenu.Item>)}
               </DropdownMenu.Content></DropdownMenu.Portal>
@@ -129,7 +133,7 @@ export function PageCard({ document, busy, edit, show, index, current, selected,
           </div>
         </article>
       </ContextMenu.Trigger>
-      <ContextMenu.Portal><ContextMenu.Content className="folio-menu">
+      <ContextMenu.Portal container={portal}><ContextMenu.Content className="folio-menu">
         {actions.map(action => <ContextMenu.Item key={action.id} className="folio-menu-item"
           disabled={action.disabled} onSelect={() => edit(action.id, [id])}>{action.label}</ContextMenu.Item>)}
       </ContextMenu.Content></ContextMenu.Portal>

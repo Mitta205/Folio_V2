@@ -18,6 +18,7 @@ export {
     HistoryEntry,
     HistoryState,
     HybridFontFamily,
+    LocalFontMatch,
     OpenRouterStatus,
     Overlay,
     PageDescriptor,

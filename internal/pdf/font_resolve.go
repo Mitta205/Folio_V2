@@ -5,9 +5,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -15,9 +12,7 @@ import (
 	"Folio_V2/internal/domain"
 
 	"github.com/pdfcpu/pdfcpu/pkg/font"
-	xfont "golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
-	"golang.org/x/image/math/fixed"
 )
 
 func fontKey(name string) string {
@@ -29,15 +24,33 @@ func fontKey(name string) string {
 	}, name)
 }
 
-func sameFontFamily(a, b string) bool { return fontKey(a) == fontKey(b) }
+func sameFontFamily(a, b string) bool {
+	return fontKey(stripFontSubset(a)) == fontKey(stripFontSubset(b))
+}
 
 func matchesFont(name string, asset domain.StudioFont) bool {
+	name = stripFontSubset(name)
 	for _, alias := range append([]string{asset.Family, asset.Name}, asset.Aliases...) {
-		if sameFontFamily(name, alias) || sameFontFamily(fontFamily(name), fontFamily(alias)) {
+		alias = stripFontSubset(alias)
+		if sameFontFamily(name, alias) || fontVariantKey(name) == fontVariantKey(alias) ||
+			sameFontFamily(fontFamily(name), fontFamily(alias)) {
 			return true
 		}
 	}
 	return false
+}
+
+// FontPreviewAliases includes cleaned names used by newly extracted text and
+// keeps saved aliases available to existing drafts.
+func FontPreviewAliases(font domain.StudioFont) []string {
+	aliases := slices.Clone(font.Aliases)
+	for _, name := range append([]string{font.Family, font.Name}, font.Aliases...) {
+		clean := stripFontSubset(name)
+		if clean != name && clean != "" && !slices.Contains(aliases, clean) {
+			aliases = append(aliases, clean)
+		}
+	}
+	return aliases
 }
 
 // InspectFontFile validates the original font program and gives storage its metadata.
@@ -78,6 +91,12 @@ func fontTableStyle(tables map[string][]byte, names map[uint16]string, hint stri
 	return style
 }
 
+func faceStyle(name string) domain.FontStyle {
+	name = fontVariantKey(name)
+	return styleOf(strings.Contains(name, "bold") || strings.Contains(name, "black"),
+		strings.Contains(name, "italic") || strings.Contains(name, "oblique"))
+}
+
 func styleOf(bold, italic bool) domain.FontStyle {
 	switch {
 	case bold && italic:
@@ -97,38 +116,37 @@ func InspectFonts(ctx context.Context, data []byte, installed []domain.StudioFon
 	if err != nil {
 		return nil, err
 	}
+	return auditFontGroups(faces, installed, blocks, scanLocalFonts(ctx, localFontDirs())), ctx.Err()
+}
+
+func auditFontGroups(faces []pdfFont, installed []domain.StudioFont, blocks map[string]int, locals localFontIndex) []domain.FontAuditEntry {
 	grouped := map[string]domain.FontAuditEntry{}
-	blocksByKey := map[string]int{}
-	for name, count := range blocks {
-		blocksByKey[fontKey(fontFamily(name))] += count
-	}
-	for _, face := range faces {
-		key := fontKey(face.family)
+	for i, key := range fontGroupKeys(faces) {
+		face := faces[i]
 		group := grouped[key]
-		group.Family = face.family
+		if group.Family == "" {
+			group.Family = face.family
+		}
 		group.Embedded = group.Embedded || len(face.program) > 0 || dictName(face.dict, "Subtype") == "Type3"
-		if !slices.Contains(group.Names, face.raw) {
-			group.Names = append(group.Names, face.raw)
+		addAuditName(&group, stripFontSubset(face.raw))
+		addAuditName(&group, face.postScript)
+		if matched := locals.match(face.raw, face.postScript); matched != nil {
+			if group.LocalFonts == nil {
+				group.LocalFonts = map[string]domain.LocalFontMatch{}
+			}
+			for _, name := range []string{face.raw, stripFontSubset(face.raw), face.postScript} {
+				if name != "" {
+					group.LocalFonts[name] = matched.LocalFontMatch
+				}
+			}
 		}
 		group.Category = classifyFamily(face.family, face.category)
 		grouped[key] = group
 	}
-	locals := localFontNames(ctx)
 	result := make([]domain.FontAuditEntry, 0, len(grouped))
 	for _, key := range slices.Sorted(maps.Keys(grouped)) {
 		entry := grouped[key]
-		countKeys := map[string]bool{key: true}
-		for _, raw := range entry.Names {
-			countKeys[fontKey(fontFamily(raw))] = true
-		}
-		for k := range countKeys {
-			entry.Blocks += blocksByKey[k]
-		}
-		for _, name := range slices.Sorted(maps.Keys(blocks)) {
-			if countKeys[fontKey(fontFamily(name))] && !slices.Contains(entry.Names, name) {
-				entry.Names = append(entry.Names, name)
-			}
-		}
+		countFontBlocks(&entry, blocks)
 		entry.Status = fontStatus(entry, installed, locals)
 		if entry.Status == "Web" {
 			entry.Family = webFamily(entry.Family)
@@ -136,7 +154,47 @@ func InspectFonts(ctx context.Context, data []byte, installed []domain.StudioFon
 		entry.Similar = similarFonts(entry.Family, entry.Category)
 		result = append(result, entry)
 	}
-	return result, ctx.Err()
+	return result
+}
+
+// A variant can appear in several subsets with different family metadata.
+func fontGroupKeys(faces []pdfFont) []string {
+	families := make([]string, len(faces))
+	variants := map[string]string{}
+	for i, face := range faces {
+		name := face.postScript
+		if name == "" {
+			name = face.raw
+		}
+		variant := fontVariantKey(name)
+		family, seen := variants[variant]
+		if !seen {
+			family = fontVariantKey(face.family)
+			variants[variant] = family
+		}
+		families[i] = family
+	}
+	return families
+}
+
+func addAuditName(entry *domain.FontAuditEntry, name string) {
+	if name != "" && !slices.Contains(entry.Names, name) {
+		entry.Names = append(entry.Names, name)
+	}
+}
+
+func countFontBlocks(entry *domain.FontAuditEntry, blocks map[string]int) {
+	families := map[string]bool{fontVariantKey(entry.Family): true}
+	for _, name := range entry.Names {
+		families[fontVariantKey(fontFamily(name))] = true
+	}
+	for _, raw := range slices.Sorted(maps.Keys(blocks)) {
+		name := stripFontSubset(raw)
+		if families[fontVariantKey(fontFamily(name))] {
+			entry.Blocks += blocks[raw]
+			addAuditName(entry, name)
+		}
+	}
 }
 
 // AuditDocumentFonts reuses the loaded preview and text extractor without doing color sampling.
@@ -164,7 +222,7 @@ func (s *Service) AuditDocumentFonts(ctx context.Context, id string, installed [
 	return InspectFonts(ctx, src.data, installed, counts)
 }
 
-func fontStatus(entry domain.FontAuditEntry, installed []domain.StudioFont, local map[string]bool) string {
+func fontStatus(entry domain.FontAuditEntry, installed []domain.StudioFont, local localFontIndex) string {
 	names := append([]string{entry.Family}, entry.Names...)
 	for _, name := range names {
 		if slices.ContainsFunc(installed, func(asset domain.StudioFont) bool { return matchesFont(name, asset) }) {
@@ -172,14 +230,14 @@ func fontStatus(entry domain.FontAuditEntry, installed []domain.StudioFont, loca
 		}
 	}
 	for _, name := range names {
-		if font.IsCoreFont(fontSubset.ReplaceAllString(name, "")) {
+		if font.IsCoreFont(stripFontSubset(name)) {
 			return "Standard 14"
 		}
 	}
 	if webFamily(entry.Family) != "" {
 		return "Web"
 	}
-	if local[fontKey(entry.Family)] {
+	if local.match(entry.Names...) != nil {
 		return "Local"
 	}
 	return "Missing"
@@ -232,71 +290,6 @@ func similarFonts(family, category string) []string {
 		return []string{"Dancing Script", "Georgia", "Times-Roman"}
 	default:
 		return []string{"Helvetica", "Arial", "Inter"}
-	}
-}
-
-func localFontNames(ctx context.Context) map[string]bool {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		home = ""
-	}
-	var dirs []string
-	switch runtime.GOOS {
-	case "windows":
-		dirs = []string{filepath.Join(os.Getenv("WINDIR"), "Fonts"), filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "Windows", "Fonts")}
-	case "darwin":
-		dirs = []string{"/System/Library/Fonts", "/Library/Fonts", filepath.Join(home, "Library", "Fonts")}
-	default:
-		dirs = []string{"/usr/share/fonts", "/usr/local/share/fonts", filepath.Join(home, ".local", "share", "fonts")}
-	}
-	result := map[string]bool{}
-	for _, dir := range dirs {
-		err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
-			if err != nil || entry.IsDir() {
-				return nil
-			}
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			ext := strings.ToLower(filepath.Ext(path))
-			if ext == ".ttf" || ext == ".otf" || ext == ".ttc" {
-				readLocalFontNames(path, result)
-			}
-			return nil
-		})
-		if err != nil {
-			break
-		}
-	}
-	return result
-}
-
-func readLocalFontNames(path string, names map[string]bool) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	collection, err := sfnt.ParseCollection(data)
-	if err != nil {
-		return
-	}
-	for i := range collection.NumFonts() {
-		f, err := collection.Font(i)
-		if err != nil {
-			continue
-		}
-		index, err := f.GlyphIndex(nil, 'm')
-		if err != nil || index == 0 {
-			continue
-		}
-		if width, err := f.GlyphAdvance(nil, index, fixed.I(1000), xfont.HintingNone); err != nil || width <= 0 {
-			continue
-		}
-		for _, id := range []sfnt.NameID{sfnt.NameIDFamily, 16} {
-			if name, err := f.Name(nil, id); err == nil {
-				names[fontKey(name)] = true
-			}
-		}
 	}
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { ArrowUp, BotMessageSquare, ChevronDown, Copy, MapPin, Sparkles } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { toast } from 'sonner'
@@ -11,6 +11,7 @@ import { reflowBlock } from '../canvas/TextBlockLayer'
 import { defaultOverlayStyle } from '../inspector/OverlayFormatPanel'
 import { AIModelPicker, OpenRouterConnection, useOpenRouter } from '../inspector/OpenRouterControls'
 import { Button, IconButton } from '../ui/button'
+import { PortalTarget } from '../ui/portalTarget'
 import '../../styles/assistant.css'
 
 const presets = [
@@ -37,6 +38,7 @@ type Props = {
 export function AssistantPanel({ document, page, pages, selected, complete, pageReady, busy, run,
   focus, reviewer, scopeRequest }: Props) {
   const t = useTranslation()
+  const portal = useContext(PortalTarget)
   const router = useOpenRouter()
   const thread = useAssistantTurns(document.id)
   const [scope, setScope] = useState<'block' | 'page' | 'full'>(selected ? 'block' : 'page')
@@ -171,7 +173,7 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
             <DropdownMenu.Trigger asChild><Button size="compact" aria-label={t('Document scope', 'Documentbereik')}>
               {context}<ChevronDown />
             </Button></DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
+            <DropdownMenu.Portal container={portal}>
               <DropdownMenu.Content className="folio-menu" side="top" align="start" sideOffset={4}>
                 <DropdownMenu.RadioGroup value={activeScope}>
                   {(['block', 'page', 'full'] as const).map(item => <DropdownMenu.RadioItem key={item} value={item}
@@ -199,7 +201,7 @@ export function AssistantPanel({ document, page, pages, selected, complete, page
         <div className="folio-composer-actions">
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild><IconButton label={t('Quick actions', 'Snelle acties')} disabled={!ready || isPending}><Sparkles /></IconButton></DropdownMenu.Trigger>
-            <DropdownMenu.Portal><DropdownMenu.Content className="folio-menu" side="top" align="start" sideOffset={4}>
+            <DropdownMenu.Portal container={portal}><DropdownMenu.Content className="folio-menu" side="top" align="start" sideOffset={4}>
               {presets.map(([en, nl, action, instruction]) => <DropdownMenu.Item key={en} className="folio-menu-item"
                 onSelect={() => void ask(action, instruction)}>{t(en, nl)}</DropdownMenu.Item>)}
             </DropdownMenu.Content></DropdownMenu.Portal>

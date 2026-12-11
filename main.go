@@ -45,7 +45,7 @@ func main() {
 	window := desktop.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:  app.MainWindow,
 		Title: "Folio - PDF studio",
-		Width: app.WindowWidth, Height: app.WindowHeight, MinWidth: 640, MinHeight: 420,
+		Width: app.WindowWidth, Height: app.WindowHeight, MinWidth: 720, MinHeight: 500,
 		StartState:       application.WindowStateMaximised,
 		BackgroundColour: application.NewRGB(238, 240, 244),
 		EnableFileDrop:   true,
